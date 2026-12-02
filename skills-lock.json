@@ -1,0 +1,12 @@
+{
+  "skills": {
+    "trustless-work-dev": {
+      "commit": "1aa9d783b517787169e48149547fe1a2ea3b7262",
+      "computedHash": "7e91be56ef9b4b2e97aecc1a1df302aa59711bbe2f6b64a6c5acd40fb08c842c",
+      "skillPath": "trustless-work-dev/SKILL.md",
+      "source": "Trustless-Work/trustlesswork-skill",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

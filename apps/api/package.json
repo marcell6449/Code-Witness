@@ -1,0 +1,10 @@
+{
+  "name": "@code-witness/api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@code-witness/core": "workspace:*",
+    "@code-witness/db": "workspace:*"
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "name": "code-witness",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "pnpm -r --parallel --stream --filter \"./apps/*\" dev",
+    "build": "pnpm -r build",
+    "test": "pnpm -r test",
+    "typecheck": "tsc -p tsconfig.json",
+    "db:migrate": "tsx packages/db/migrate.ts",
+    "seed:testnet": "tsx scripts/seed.ts"
+  },
+  "dependencies": {
+    "@stellar/stellar-sdk": "^16.4.1",
+    "@code-witness/core": "workspace:*",
+    "@code-witness/tw": "workspace:*"
+  },
+  "devDependencies": {
+    "tsx": "^4.23.0",
+    "typescript": "^5.9.0",
+    "@types/node": "^22.0.0"
+  }
+}
