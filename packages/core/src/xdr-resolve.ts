@@ -2,18 +2,15 @@
 import { Address, scValToBigInt, xdr } from '@stellar/stellar-sdk';
 import { toStroops } from './canonical.ts';
 import { ensure, guard, parseCall, sameXdr, scAddress, scU32, scVec, type ContractCall } from './xdr-call.ts';
+import { checkHeader } from './xdr-header.ts';
 import type { Distribution, ResolveExpected, XdrCheck } from './xdr-types.ts';
 
 const FUNCTION = 'resolve_dispute';
 const ARG_COUNT = 4;
-const MAX_LIFETIME_SECONDS = 360;
 
-function checkHeader(call: ContractCall, expected: ResolveExpected, nowSeconds: number): void {
-  ensure(call.tx.signatures.length === 0, 'V1', 'el sobre ya trae firmas');
-  ensure(call.tx.source === expected.resolver, 'V2', 'el origen no es el resolutor');
-  ensure(call.tx.memo.type === 'none', 'V2', 'no se admite memo');
-  const maxTime = Number(call.tx.timeBounds?.maxTime ?? 0);
-  ensure(maxTime > nowSeconds && maxTime <= nowSeconds + MAX_LIFETIME_SECONDS, 'V2', 'maxTime ausente, vencido o demasiado lejano');
+/** El auditor firma desde un script: comprueba la cabecera común y su propio tope de comisión. */
+function checkResolveHeader(call: ContractCall, expected: ResolveExpected, nowSeconds: number): void {
+  checkHeader(call.tx, { source: expected.resolver, nowSeconds });
   ensure(Number(call.tx.fee) <= expected.maxFeeStroops, 'V2', 'comisión sobre el tope');
 }
 
@@ -60,9 +57,9 @@ function checkResolveAuth(call: ContractCall): void {
 
 export function checkResolveXdr(envelope: string, expected: ResolveExpected, nowSeconds: number): XdrCheck {
   const summary = { action: 'resolve', contractId: expected.contractId, milestoneIndex: String(expected.milestoneIndex) };
-  return guard('V5', summary, () => {
+  return guard('V1', summary, () => {
     const call = parseCall(envelope);
-    checkHeader(call, expected, nowSeconds);
+    checkResolveHeader(call, expected, nowSeconds);
     ensure(call.contractId === expected.contractId, 'V4', 'el contrato no es el fijado');
     ensure(call.functionName === FUNCTION, 'V4', `función no permitida: ${call.functionName}`);
     checkResolveArgs(call, expected);

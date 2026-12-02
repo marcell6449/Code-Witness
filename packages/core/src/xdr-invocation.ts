@@ -1,12 +1,11 @@
-// Capas V4, V5 y V6 de CLAUDE.md §8. V1 (firmas), V2, V7, V8 y V10 pertenecen al bloque 3 y 5:
-// esto todavía NO es el guard completo y no basta para autorizar una firma.
+// Capas V4, V5 y V6 de CLAUDE.md §8, sobre una llamada ya decodificada. Se usa desde xdr-guard.ts.
 import { Address, xdr } from '@stellar/stellar-sdk';
 import { toStroops } from './canonical.ts';
 import {
-  difference, ensure, guard, parseCall, sameXdr, scAddress, scBool, scI128, scString, scStruct, scU32, scVec,
+  difference, ensure, sameXdr, scAddress, scBool, scI128, scString, scStruct, scU32, scVec,
   type ContractCall,
 } from './xdr-call.ts';
-import type { EscrowMilestoneTerms, EscrowRoles, EscrowTerms, XdrCheck, XdrExpected } from './xdr-types.ts';
+import type { EscrowMilestoneTerms, EscrowRoles, EscrowTerms, XdrExpected } from './xdr-types.ts';
 
 const FUNCTIONS = { fund: 'fund_escrow', approve: 'approve_milestones' } as const;
 
@@ -128,20 +127,17 @@ function checkAuth(call: ContractCall, expected: XdrExpected, args: xdr.ScVal[])
   checkTransfers(root, expected);
 }
 
-function summarize(expected: XdrExpected): Record<string, string> {
+export function summarize(expected: XdrExpected): Record<string, string> {
   const base = { action: expected.action, contractId: expected.contractId, treasury: expected.treasury };
   if (expected.action === 'fund') return { ...base, amount: expected.amount };
   const milestone = expected.escrow.milestones[expected.milestoneIndex];
   return { ...base, milestoneIndex: String(expected.milestoneIndex), amount: milestone?.amount ?? '', receiver: milestone?.receiver ?? '' };
 }
 
-export function checkInvocation(envelope: string, expected: XdrExpected): XdrCheck {
-  return guard('V5', summarize(expected), () => {
-    const call = parseCall(envelope);
-    ensure(call.contractId === expected.contractId, 'V4', 'el contrato no es el fijado');
-    ensure(call.functionName === FUNCTIONS[expected.action], 'V4', `función no permitida: ${call.functionName}`);
-    const wanted = expectedArgs(expected);
-    checkArgs(call.args, wanted);
-    checkAuth(call, expected, wanted.map(({ value }) => value));
-  });
+export function checkCall(call: ContractCall, expected: XdrExpected): void {
+  ensure(call.contractId === expected.contractId, 'V4', 'el contrato no es el fijado');
+  ensure(call.functionName === FUNCTIONS[expected.action], 'V4', `función no permitida: ${call.functionName}`);
+  const wanted = expectedArgs(expected);
+  checkArgs(call.args, wanted);
+  checkAuth(call, expected, wanted.map(({ value }) => value));
 }

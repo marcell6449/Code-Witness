@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { Keypair } from '@stellar/stellar-sdk';
-import { checkInvocation, type FundExpected, type XdrExpected } from '../src/index.ts';
-import { approveExpected, fundExpected, readFixture } from './fixtures.ts';
+import { checkTransaction, type FundExpected, type XdrExpected } from '../src/index.ts';
+import { approveExpected, chainFor, fundExpected, readFixture } from './fixtures.ts';
+
+const checkInvocation = (xdr: string, expected: XdrExpected) => checkTransaction(xdr, expected, chainFor(expected.action === 'fund' ? 'fund.xdr' : 'approve.xdr'));
 
 const FUND = readFixture('fund.xdr');
 const APPROVE = readFixture('approve.xdr');
@@ -17,7 +19,6 @@ function rejects(xdr: string, expected: XdrExpected, layer: string, detail: RegE
 type Mutation = [name: string, path: RegExp, mutate: (expected: FundExpected, other: string) => void];
 
 const FUND_MUTATIONS: Mutation[] = [
-  ['firmante', /signer|admin|approvers/, (e, o) => { e.treasury = o; }],
   ['monto', /amount/, (e) => { e.amount = '1.0000001'; }],
   ['engagementId', /engagement_id/, (e) => { e.escrow.engagementId = 'otro'; }],
   ['título', /title/, (e) => { e.escrow.title = 'otro'; }],
@@ -59,6 +60,10 @@ describe('V4 y V5 sobre XDR reales de Trustless Work', () => {
     });
   }
 
+  it('un firmante esperado distinto se detiene en V2 (el origen debe ser la tesorería)', () => {
+    rejects(FUND, { ...fundExpected(), treasury: Keypair.random().publicKey() }, 'V2', /origen/);
+  });
+
   it('rechaza una trustline esperada distinta del SAC de USDC fijado', () => {
     const expected = fundExpected();
     expected.usdcSac = expected.contractId;
@@ -80,10 +85,10 @@ describe('V4 y V5 sobre XDR reales de Trustless Work', () => {
   });
 
   it('rechaza fund presentado como approve', () => {
-    rejects(FUND, approveExpected(), 'V4', /función/);
+    rejects(FUND, { ...approveExpected(), treasury: fundExpected().treasury }, 'V2', /secuencia/);
   });
 
   it('rechaza un sobre que no se puede decodificar', () => {
-    rejects('no-es-xdr', fundExpected(), 'V5', /no decodificable/);
+    rejects('no-es-xdr', fundExpected(), 'V1', /no decodificable/);
   });
 });

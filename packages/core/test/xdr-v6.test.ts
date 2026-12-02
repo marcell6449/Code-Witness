@@ -2,8 +2,10 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { Address, Keypair, nativeToScVal, xdr } from '@stellar/stellar-sdk';
-import { checkInvocation, type XdrExpected } from '../src/index.ts';
-import { approveExpected, fundExpected, readFixture, recorded } from './fixtures.ts';
+import { checkTransaction, type XdrExpected } from '../src/index.ts';
+import { approveExpected, chainFor, fundExpected, readFixture, recorded } from './fixtures.ts';
+
+const checkInvocation = (xdr: string, expected: XdrExpected) => checkTransaction(xdr, expected, chainFor(expected.action === 'fund' ? 'fund.xdr' : 'approve.xdr'));
 
 const FUND = readFixture('fund.xdr');
 const APPROVE = readFixture('approve.xdr');
@@ -120,12 +122,13 @@ describe('V6 autorizaciones', () => {
     rejects(envelope, fundExpected(), /invocación raíz: argumentos/);
   });
 
-  it('rechaza la credencial de origen cuando el origen no es la tesorería', () => {
+  it('un origen ajeno con credencial de origen se detiene ya en V2', () => {
     const envelope = rewrite(FUND, (auth, tx) => {
       tx.sourceAccount(xdr.MuxedAccount.keyTypeEd25519(Keypair.fromPublicKey(recorded().auditor).rawPublicKey()));
       return auth;
     });
-    rejects(envelope, fundExpected(), /origen no es la tesorería/);
+    const check = checkInvocation(envelope, fundExpected());
+    assert.deepEqual(check.ok ? 'aceptado' : [check.layer, check.detail], ['V2', 'el origen no es la cuenta esperada'], 'capa y motivo');
   });
 
   it('rechaza una credencial de dirección ajena', () => {

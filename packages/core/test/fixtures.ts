@@ -1,6 +1,7 @@
 // Valores esperados de los XDR reales capturados en testnet el 2 dic (packages/core/test/fixtures).
 import { readFileSync } from 'node:fs';
-import type { ApproveExpected, EscrowTerms, FundExpected, ResolveExpected } from '../src/index.ts';
+import { Networks, Transaction, TransactionBuilder } from '@stellar/stellar-sdk';
+import type { ApproveExpected, ChainState, EscrowTerms, FundExpected, ResolveExpected } from '../src/index.ts';
 
 interface Recorded {
   contractId: string; treasury: string; agent: string; auditor: string; supplier: string;
@@ -35,5 +36,17 @@ export function resolveExpected(): ResolveExpected {
   };
 }
 
+export function plainTransaction(envelope: string): Transaction {
+  const tx = TransactionBuilder.fromXDR(envelope, Networks.TESTNET);
+  if (!(tx instanceof Transaction)) throw new Error('se esperaba una transacción simple');
+  return tx;
+}
+
 /** Un instante dentro de la vigencia del XDR grabado. */
 export const WITHIN_LIFETIME_SECONDS = 1_796_243_600;
+
+/** Estado de la cuenta que hace válido el XDR grabado: secuencia en Horizon = secuencia del XDR − 1. */
+export function chainFor(fixture: string): ChainState {
+  const sequence = BigInt(plainTransaction(readFixture(fixture)).sequence);
+  return { accountSequence: sequence - 1n, nowSeconds: WITHIN_LIFETIME_SECONDS };
+}
