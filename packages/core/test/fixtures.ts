@@ -50,3 +50,10 @@ export function chainFor(fixture: string): ChainState {
   const sequence = BigInt(plainTransaction(readFixture(fixture)).sequence);
   return { accountSequence: sequence - 1n, nowSeconds: WITHIN_LIFETIME_SECONDS };
 }
+
+/** Elemento en la posición dada; falla con un mensaje claro si no existe. */
+export function at<T>(items: readonly T[], index: number): T {
+  const item = items[index];
+  if (item === undefined) throw new Error(`no hay elemento en la posición ${index} (hay ${items.length})`);
+  return item;
+}

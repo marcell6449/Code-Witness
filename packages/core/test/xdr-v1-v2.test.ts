@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { Keypair, Networks, TransactionBuilder, xdr } from '@stellar/stellar-sdk';
 import { checkTransaction, createXdrGuard, type ChainState, type XdrCheck, type XdrExpected } from '../src/index.ts';
-import { approveExpected, chainFor, fundExpected, plainTransaction, readFixture, recorded, WITHIN_LIFETIME_SECONDS } from './fixtures.ts';
+import { at, approveExpected, chainFor, fundExpected, plainTransaction, readFixture, recorded, WITHIN_LIFETIME_SECONDS } from './fixtures.ts';
 
 const FUND = readFixture('fund.xdr');
 const APPROVE = readFixture('approve.xdr');
@@ -124,12 +124,12 @@ describe('V2 cabecera', () => {
 
 describe('V3 operación', () => {
   it('rechaza una segunda operación', () => {
-    rejected(fund(rewrite(FUND, (tx) => tx.operations([tx.operations()[0]!, tx.operations()[0]!]))), 'V3', /una sola operación/);
+    rejected(fund(rewrite(FUND, (tx) => tx.operations([at(tx.operations(), 0), at(tx.operations(), 0)]))), 'V3', /una sola operación/);
   });
 
   it('rechaza una operación con otro origen', () => {
     const other = xdr.MuxedAccount.keyTypeEd25519(Keypair.random().rawPublicKey());
-    rejected(fund(rewrite(FUND, (tx) => tx.operations()[0]!.sourceAccount(other))), 'V3', /otro origen/);
+    rejected(fund(rewrite(FUND, (tx) => at(tx.operations(), 0).sourceAccount(other))), 'V3', /otro origen/);
   });
 });
 

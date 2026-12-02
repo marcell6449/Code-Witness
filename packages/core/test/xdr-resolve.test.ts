@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { Keypair, Networks, TransactionBuilder } from '@stellar/stellar-sdk';
 import { checkResolveXdr, type ResolveExpected } from '../src/index.ts';
-import { readFixture, recorded, resolveExpected, WITHIN_LIFETIME_SECONDS } from './fixtures.ts';
+import { at, readFixture, recorded, resolveExpected, WITHIN_LIFETIME_SECONDS } from './fixtures.ts';
 
 const RESOLVE = readFixture('resolve-dispute.xdr');
 
@@ -20,14 +20,14 @@ describe('XDR de resolve-dispute', () => {
 
   it('rechaza otra distribución', () => {
     const expected = resolveExpected();
-    expected.distributions[0]!.amount = '0.2000000';
-    expected.distributions[1]!.amount = '0.1000000';
+    at(expected.distributions, 0).amount = '0.2000000';
+    at(expected.distributions, 1).amount = '0.1000000';
     rejects(expected, 'V5');
   });
 
   it('rechaza un destinatario distinto', () => {
     const expected = resolveExpected();
-    expected.distributions[1]!.address = recorded().agent;
+    at(expected.distributions, 1).address = recorded().agent;
     rejects(expected, 'V5');
   });
 

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { Keypair } from '@stellar/stellar-sdk';
 import { checkTransaction, type FundExpected, type XdrExpected } from '../src/index.ts';
-import { approveExpected, chainFor, fundExpected, readFixture } from './fixtures.ts';
+import { at, approveExpected, chainFor, fundExpected, readFixture } from './fixtures.ts';
 
 const checkInvocation = (xdr: string, expected: XdrExpected) => checkTransaction(xdr, expected, chainFor(expected.action === 'fund' ? 'fund.xdr' : 'approve.xdr'));
 
@@ -33,12 +33,12 @@ const FUND_MUTATIONS: Mutation[] = [
   ['resolutor', /roles\.dispute_resolvers/, (e, o) => { e.escrow.roles.disputeResolvers = [o]; }],
   ['observador añadido', /roles\.observers/, (e, o) => { e.escrow.roles.observers.push(o); }],
   ['hito eliminado', /milestones/, (e) => { e.escrow.milestones.pop(); }],
-  ['monto del hito', /milestones\[0\]\.amount/, (e) => { e.escrow.milestones[0]!.amount = '0.3000001'; }],
-  ['receptor del hito', /milestones\[1\]\.receiver/, (e, o) => { e.escrow.milestones[1]!.receiver = o; }],
-  ['approvalsTarget', /milestones\[2\]\.approvals\.target/, (e) => { e.escrow.milestones[2]!.approvals.target = 1; }],
-  ['estado del hito', /milestones\[0\]\.status/, (e) => { e.escrow.milestones[0]!.status = 'completed'; }],
-  ['evidencia', /milestones\[0\]\.evidence/, (e) => { e.escrow.milestones[0]!.evidence = 'ab'; }],
-  ['hito liberado', /milestones\[0\]\.released/, (e) => { e.escrow.milestones[0]!.released = true; }],
+  ['monto del hito', /milestones\[0\]\.amount/, (e) => { at(e.escrow.milestones, 0).amount = '0.3000001'; }],
+  ['receptor del hito', /milestones\[1\]\.receiver/, (e, o) => { at(e.escrow.milestones, 1).receiver = o; }],
+  ['approvalsTarget', /milestones\[2\]\.approvals\.target/, (e) => { at(e.escrow.milestones, 2).approvals.target = 1; }],
+  ['estado del hito', /milestones\[0\]\.status/, (e) => { at(e.escrow.milestones, 0).status = 'completed'; }],
+  ['evidencia', /milestones\[0\]\.evidence/, (e) => { at(e.escrow.milestones, 0).evidence = 'ab'; }],
+  ['hito liberado', /milestones\[0\]\.released/, (e) => { at(e.escrow.milestones, 0).released = true; }],
 ];
 
 describe('V4 y V5 sobre XDR reales de Trustless Work', () => {
