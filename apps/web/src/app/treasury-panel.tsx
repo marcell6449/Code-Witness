@@ -1,8 +1,9 @@
 'use client';
-// Bloque B2: login con Cavos, create() de la cuenta G (0 XLM, patrocinada) y trustline USDC.
+// Bloques B2 y B4: login con Cavos, create() de la cuenta G (0 XLM, patrocinada), trustline USDC y signMessage.
 import { useCavos } from '@cavos/kit/react';
 import { useCallback, useEffect, useState } from 'react';
 import type { WebConfig } from '../lib/config.ts';
+import { SignMessageCard } from './sign-message-card.tsx';
 import { fetchAccountSummary, stellarExpertUrl, type AccountSummary } from '../lib/horizon.ts';
 
 type AnyWallet = NonNullable<ReturnType<typeof useCavos>['wallet']>;
@@ -66,7 +67,9 @@ function useAccountSummary(config: WebConfig, address: string) {
   return { summary, refresh };
 }
 
-function WalletActions({ wallet, config, onDone }: { wallet: StellarWallet; config: WebConfig; onDone: () => Promise<void> }) {
+function WalletActions({ wallet, config, summary, onDone }: {
+  wallet: StellarWallet; config: WebConfig; summary: AccountSummary | null; onDone: () => Promise<void>;
+}) {
   const { busy, error, run } = useAction();
   const [txHash, setTxHash] = useState<string | null>(null);
   const create = () => run('Crear cuenta', async () => { await wallet.create(); await onDone(); });
@@ -79,6 +82,7 @@ function WalletActions({ wallet, config, onDone }: { wallet: StellarWallet; conf
         <button onClick={trustline} disabled={busy !== null || wallet.status !== 'ready'}>2. Trustline USDC</button>
         <button onClick={refresh} disabled={busy !== null}>Actualizar desde Horizon</button>
       </div>
+      <SignMessageCard wallet={wallet} summary={summary} run={run} busy={busy !== null} />
       {busy && <p>{busy}…</p>}
       {txHash && <p className="ok">Trustline confirmada: <TxLink hash={txHash} /></p>}
       {error && <p className="error" role="alert">{error}</p>}
@@ -104,7 +108,7 @@ function StellarWalletCard({ wallet, config }: { wallet: StellarWallet; config: 
       </dl>
       {wallet.status === 'needs-device-approval'
         ? <p className="error" role="alert">Este dispositivo aún no está aprobado para operar la wallet. Apruébalo desde Cavos antes de seguir.</p>
-        : <WalletActions wallet={wallet} config={config} onDone={onDone} />}
+        : <WalletActions wallet={wallet} config={config} summary={summary} onDone={onDone} />}
       {loadError && <p className="error" role="alert">{loadError}</p>}
       {summary && <SummaryView summary={summary} />}
       <div className="row"><button onClick={logout}>Salir</button></div>
