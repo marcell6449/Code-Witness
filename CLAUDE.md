@@ -34,7 +34,7 @@ Premios: README con secciones de integración (endpoints y métodos usados, enla
 | Agente engañado por una factura | Sí (G1) |
 | `SKILL.md` alterado | Sí (G0) |
 | Recibo reciclado de otro hito o monto | Sí (G1) |
-| `apps/api` comprometido | **Solo hitos de alto valor** (exigen Cavos on-chain). Ese host tiene las llaves `AGENT`, `MEMORY_SIGNING`, `SPONSOR` y `ANCHOR`. Depende de §8; los roles quedan congelados tras el primer `fund` (E2) |
+| `apps/api` comprometido | **Solo hitos de alto valor** (exigen Cavos on-chain). Ese host tiene las llaves `AGENT`, `MEMORY_SIGNING`, `SPONSOR` y `ANCHOR`. Depende de §8; cambio de roles tras el primer `fund` rechazado (probado en parte, E2); `admin` aún puede añadir hitos (§5) |
 | Historial de anclajes anterior a las últimas 200 tx | No se revisa en el MVP (G4) |
 
 Los permisos SQL **no** son una medida de seguridad en el MVP: hay un solo rol de aplicación.
@@ -76,7 +76,7 @@ scripts          seed, deploy-escrow, supplier, auditor, rehearsal, recycle-usdc
 | `resolve-dispute` | `contractId, disputeResolver, milestoneIndexes[], distributions[{address, amount}]` | resolver |
 
 - `GET`: por hito `amount` (number decimal), `receiver`, `status`, `evidence`, `approvals.{target, approvalCount, approvedBy}`, `dispute.{isDisputed, reason, resolved}`, `released`. `packages/tw` lo mapea a un solo tipo y usa `formatUsdc`.
-- `send-transaction`: ramificar por `code` (`STELLAR_TX_SUBMITTED`, `…_INDEXER_LAGGING` → repetir `GET`). Deploy exitoso no trae `code`: devuelve `contractId` + `escrow`. Errores en Problem Details.
+- `send-transaction`: ramificar por `code` (`STELLAR_TX_SUBMITTED`; `…_INDEXER_LAGGING` solo ocurre en deploy y no trae `contractId` → guardar el del build antes de enviar y repetir `GET`). Deploy exitoso no trae `code`: devuelve `contractId` + `escrow`. Errores en Problem Details.
 - Deploy: `roles` = `approvers[], serviceProviders[], releaseSigners[], disputeResolvers[], platform, admin, observers[]?`. Máximo 5 por rol, sin duplicados. `admin` distinto de todos los roles y receptores, **salvo `platform`**. Los resolvers no se solapan con otro rol ni receptor y **no pueden abrir disputas**. `evidence` guarda el `invoiceHash` (64 hex).
 - `resolve-dispute`: las distribuciones deben sumar **exactamente** el monto combinado de los hitos nombrados.
 - El primer `fund` congela roles, propiedades y edición de hitos. `admin` **puede añadir** hitos con saldo (`manage-milestones`, ejecutado el 2 dic, contra lo que dice la página del error `ESCROW_MILESTONE_UPDATE_NOT_ALLOWED_WITH_FUNDS`).
@@ -87,7 +87,7 @@ scripts          seed, deploy-escrow, supplier, auditor, rehearsal, recycle-usdc
 | Rol | Cuenta | Dónde vive el secreto |
 |---|---|---|
 | admin | `ADMIN` | `scripts` |
-| platform | `PLATFORM` | `scripts` (solo `changeTrust`); `platformFee: 0`, si se rechaza usar 1 |
+| platform | `PLATFORM` | `scripts` (solo `changeTrust`); `platformFee: 0` (aceptado, ejecutado) |
 | approvers | `AGENT`, tesorería Cavos | `api`; navegador |
 | releaseSigners | `AGENT` | `api` |
 | serviceProvider y receiver | `SUPPLIER` | `scripts` |
@@ -109,6 +109,8 @@ const sig = await wallet.signMessage(canonical);// { signature, publicKey }
 `signMessage` antepone `Cavos Signed Message:\n<len>\n` (`len` en bytes). Una transacción firmada caduca en ~180 s: construir el XDR al confirmar y enviar de inmediato.
 
 **PRUEBA PENDIENTE (3 dic, E7) — `signXdr` en el kit 0.6.1:** con autorizaciones de credencial de dirección, el XDR devuelto no conservó su firma (probado con una autorización sintética, sin red; la doc dice lo contrario). `invokeContract` usa la misma función de firma, así que no es alternativa en ese caso. Con auth de cuenta origen no afecta. Pasos: pedir a TW un XDR real con la tesorería como firmante, mirar el tipo de credencial, firmarlo con Cavos y enviarlo. Si es de dirección y falla, firmar esa autorización aparte.
+
+Las llamadas a contratos cuentan como "sobre el límite" en la política **Approvals** del panel: dejar "Ask the user"; con "Block it" la firma se rechaza.
 
 `controlAddress` (`publicKey`) puede ser la propia cuenta: no exigir que sean distintas. Tras `create()`, revisar `signers` y `thresholds` en Horizon.
 
@@ -227,7 +229,7 @@ Variables: `.env.example` de cada carpeta (en la web, copiar a `apps/web/.env.lo
 
 ## 14. Plan, tests, demo y alcance
 
-Reparto, contratos entre las dos personas y entregas diarias: `PLAN.md`.
+Reparto, contratos entre las dos personas y entregas diarias: `PLAN_DE_EJECUCION.md`.
 
 | Día | Debe quedar probado |
 |---|---|
@@ -268,7 +270,7 @@ MCP, segunda cuenta Cavos, ataques `UPDATE`/`DELETE`, visor Merkle, respaldo his
 **Scope of Work (Entregables):** contrato Soroban `CodeWitnessGate` como `releaseSigner` (cierra el hueco del host en todos los hitos); SDK en npm y MCP; auditor público e indexación histórica; revisión completa de anclajes; auditoría de seguridad y piloto.
 
 ## 15. Supuestos externos sin probar
-Estado: `pendiente`, `solo doc`, `probado (tx)`. Actualizar solo aquí.
+Estado: `pendiente`, `solo doc`, `parcial (tx)`, `probado (tx)`. Actualizar solo aquí.
 
 | ID | Supuesto | Estado |
 |---|---|---|
@@ -310,3 +312,9 @@ Material para el Scope of Work. No bloquean la demo ni la integración con Trust
 | `v_chain_audit` no compara `payload` ni `kind` con `canonical_payload` (lo hace G3); `chain_head` es modificable por la app | Verificación on-chain en `CodeWitnessGate` |
 | El proveedor puede cambiar `evidence` entre la relectura y la inclusión | Comprobación dentro del contrato |
 | Un solo rol SQL y llaves de la app en un mismo host | Roles separados y aislamiento físico de llaves |
+
+## 19. Decisiones pendientes para los humanos
+- Ubicación definitiva: `services/*`, `db/`, `skills/` y `apps/agent` frente a las rutas de §4.
+- `.env` raíz único frente a secretos separados por proceso (§17).
+- Nombres de variables: `.env` raíz (`TW_API_BASE_URL`, `SPONSOR_SECRET`) frente a los de cada proceso (`TW_BASE_URL`, `SPONSOR_SECRET_KEY`).
+- Orden de rutas de comisiones (§6): evaluar `signXdr` + fee-bump antes que `invokeContract`.
