@@ -34,12 +34,6 @@ importers:
         specifier: ^5.9.0
         version: 5.9.3
 
-  apps/agent:
-    dependencies:
-      '@code-witness/contracts':
-        specifier: workspace:*
-        version: link:../../packages/contracts
-
   apps/antifraud:
     dependencies:
       '@code-witness/core':
@@ -103,24 +97,6 @@ importers:
       '@stellar/stellar-sdk':
         specifier: ^16.4.1
         version: 16.4.1
-
-  services/anchor:
-    dependencies:
-      '@code-witness/contracts':
-        specifier: workspace:*
-        version: link:../../packages/contracts
-
-  services/antifraud:
-    dependencies:
-      '@code-witness/contracts':
-        specifier: workspace:*
-        version: link:../../packages/contracts
-
-  services/gate:
-    dependencies:
-      '@code-witness/contracts':
-        specifier: workspace:*
-        version: link:../../packages/contracts
 
 packages:
 

@@ -5,7 +5,6 @@
     "packages/*/test/**/*.ts",
     "packages/db/migrate.ts",
     "apps/*/src",
-    "services/*/src",
     "scripts/**/*.ts"
   ]
 }

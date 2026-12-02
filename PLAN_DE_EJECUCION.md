@@ -54,7 +54,6 @@ Horario: mañana 08:00–12:30, tarde 13:30–18:00, noche 19:00–22:00. ⇐ in
 - Conflicto en carpeta compartida: se resuelve en llamada, decide quien implementa ese contrato y ambos repiten las pruebas.
 
 ## Decisiones pendientes
-- Ubicación definitiva: `services/*`, `db/`, `skills/` y `apps/agent` frente a `apps/antifraud`, `packages/db` y `packages/agent` (§4).
 - `.env` raíz único frente a secretos separados por proceso (§17), y nombres de variables de cada uno.
 
 ## Pendientes inmediatos
