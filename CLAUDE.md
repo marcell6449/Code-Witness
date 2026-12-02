@@ -294,6 +294,7 @@ Preguntar al organizador: postulación y evaluación de premios extra, encaje en
 - ¿Por qué blockchain? Quien controla la BD no puede reescribir el ledger, y las partes del escrow desconfían entre sí. No citar cifras de finalidad: decir "segundos".
 
 ## 17. Reglas de trabajo
+- Ramas por bloque; nada llega a `main` sin orden explícita (`.claude/skills/flujo-de-ramas/SKILL.md`).
 - Secretos separados por proceso; `.env.example` sin valores.
 - Endpoints de ataque solo con `DEMO_MODE=true`.
 - Commits, PR y archivos: autoría solo del equipo. Nunca agregar líneas `Co-Authored-By`, trailers de sesión ni nombres de asistentes de IA o de su empresa como autores o colaboradores.

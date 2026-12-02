@@ -48,7 +48,8 @@ Horario: mañana 08:00–12:30, tarde 13:30–18:00, noche 19:00–22:00. ⇐ in
 **Nunca:** ciclo completo de TW; login, trustline y firma con Cavos; aprobación humana con Cavos; `SKILL.md` verificado; recibos atados a parámetros y evidencia on-chain; ataque 5a; Scope of Work.
 
 ## Trabajo en git
-- Ramas `a/...` y `b/...`. A `main` solo en los puntos fijos y en los bloques 12–18, con `pnpm typecheck` y `pnpm test` en verde.
+- Una rama por bloque y persona: `a/bloque-NN-tema`, `b/bloque-NN-tema`. Los puntos fijos se prueban en `integracion/N`.
+- **Nada llega a `main`** salvo orden explícita; reglas completas en `.claude/skills/flujo-de-ramas/SKILL.md`.
 - Cada persona edita sus carpetas. `packages/contracts`, `docs/` y la raíz: cambio pequeño en commit propio, avisando antes.
 - Conflicto en carpeta compartida: se resuelve en llamada, decide quien implementa ese contrato y ambos repiten las pruebas.
 
