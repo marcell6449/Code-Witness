@@ -20,7 +20,7 @@ Entregables: video de pitch (~3 min), video de demo (~3 min, siempre < 5, en tes
 Premios: README con secciones de integración (endpoints y métodos usados, enlaces a `stellar.expert`), nombrar cada herramienta en voz y pantalla, mostrar `contractId` y cuenta Cavos, dar feedback a ambos equipos.
 
 ## 3. Invariantes de seguridad
-- El LLM solo entrega `{escrowId, milestoneIndex, citedEntryIds}`. No tiene llaves ni SQL.
+- El LLM solo entrega `{escrowId, milestoneIndex, citedEntryIds}`, validado con esquema estricto y atado al hito que pidió el operador (§7). No tiene llaves ni SQL.
 - Toda herramienta que mueva fondos pasa por `withGate`.
 - Fail-closed: ante duda, error o dato faltante, no se paga.
 - `antifraud` es un proceso aparte con su propia llave.
@@ -49,7 +49,7 @@ Monorepo pnpm · Node 22+ · TypeScript estricto · Fastify · Next.js 15 · Pos
 | `apps/antifraud` | 4002 | Recalcula el hash de la factura, aplica reglas y firma recibos |
 
 ```
-packages/core    types, canonical, skill, chain, cavos-prefix, merkle, memory-writer, anchor, gate, xdr-guard
+packages/core    types, canonical, skill, intent, memory-source, chain, cavos-prefix, merkle, memory-writer, anchor, gate, xdr-guard
 packages/db      migrations/001_init.sql, migrate.ts
 packages/tw      cliente TW v2 y sponsor (fee-bump)
 packages/agent   agente + skills/codewitness-escrow/SKILL.md + skills/codewitness-escrow-rehearsal/SKILL.md
@@ -122,14 +122,14 @@ Las llamadas a contratos cuentan como "sobre el límite" en la política **Appro
 Registrar la ruta elegida en §14 y borrar las descartadas.
 
 ## 7. Compuerta (`ActionGate`)
-Entrada del LLM: §3. El gate lee `SKILL.md` **del disco** y el escrow con el `GET` on-chain. Evalúa G0–G4 y acumula todos los fallos; G5 solo corre si no hubo ninguno. Montos en stroops (`BigInt`).
+Entrada del LLM: §3. Antes de G0, `checkReleaseIntent` exige exactamente esos tres campos (`INVALID_INTENT`) y el mismo `escrowId` y `milestoneIndex` que pidió el operador (`INTENT_MISMATCH`); el rechazo se registra en `audit_logs`. El gate lee `SKILL.md` **del disco** y el escrow con el `GET` on-chain. Evalúa G0–G4 y acumula todos los fallos; G5 solo corre si no hubo ninguno. Montos en stroops (`BigInt`).
 
 | ID | Comprueba | Códigos |
 |---|---|---|
 | **G0 Política** | Hay política activa del escrow, con el `issuedAt` más reciente; `treasury_account` está en `roles.approvers`; `control_pubkey` es signer con `weight > 0` en Horizon; la firma Cavos de `signed_payload` es válida; su `domain`, `escrowId` y `skillPolicyHash` coinciden; `SHA256(normalizeSkill(diskSkill))` == hash; `verifier_pubkey` del YAML == `ANTIFRAUD_PUBKEY`. Umbral y recibos exigidos salen del YAML del disco, nunca de la BD. Si G0 falla, lo dependiente del YAML queda "no evaluado" | `SKILL_POISONING`, `UNKNOWN_ISSUER` |
 | **G1 Recibos** | `antifraud` siempre; `human_approval` si `amount >= umbral`. Por tipo, el más reciente del hito (no lo elige el LLM). `canonicalize(payload)` == `canonical_payload`; campos leídos de `canonical_payload`; `domain` y `type` correctos; emisor fijado por tipo (`ANTIFRAUD_PUBKEY` o `control_pubkey`); firma válida; `result === "approved"`; no vencido, ni consumido, ni reservado; nonce y `escrowId, milestoneIndex, receiver, amount, invoiceHash, skillPolicyHash` == on-chain y política | `MISSING_RECEIPT`, `UNKNOWN_ISSUER`, `INVALID_SIG`, `RECEIPT_REJECTED`, `EXPIRED_RECEIPT`, `REPLAYED_RECEIPT`, `NONCE_MISMATCH`, `PARAMETER_MISMATCH`, `PAYLOAD_MISMATCH` |
 | **G2 Escrow** | `evidence` == `invoiceHash` del nonce; hito `completed`, sin disputa ni liberado; en alto valor tesorería ya aprobó on-chain | `EVIDENCE_MISMATCH`, `MILESTONE_NOT_COMPLETED`, `MILESTONE_DISPUTED`, `MISSING_ONCHAIN_APPROVAL` |
-| **G3 Integridad** | **Todas** las memorias del stream del hito: `stream_id` == `{escrow_id}:m{milestone_index}` de la fila, `chain_head` coincide con la última, canónico, `entry_hash` y firma contra `MEMORY_SIGNING_PUBKEY`; cada recibo usado: `receipt_hash`; `seq` contiguo y `prev_hash` enlazado; cada `citedEntryId` pertenece al stream | `PAYLOAD_MISMATCH`, `INVALID_HASH`, `UNKNOWN_ISSUER`, `INVALID_SIG`, `BROKEN_CHAIN` |
+| **G3 Integridad** | **Todas** las memorias del stream del hito: `stream_id` == `{escrow_id}:m{milestone_index}` de la fila, `chain_head` coincide con la última, canónico, `payload.source` válido, `entry_hash` y firma contra `MEMORY_SIGNING_PUBKEY`; cada recibo usado: `receipt_hash`; `seq` contiguo y `prev_hash` enlazado; cada `citedEntryId` pertenece al stream | `PAYLOAD_MISMATCH`, `INVALID_HASH`, `UNKNOWN_ISSUER`, `INVALID_SIG`, `BROKEN_CHAIN` |
 | **G4 Anclaje** | Llama `anchorNow()` si algo citado o usado no está confirmado (20 s). Prueba Merkle válida y raíz == `MEMO_HASH` de una tx exitosa de `ANCHOR_PUBKEY`. Además, **las últimas 200 tx exitosas con `source_account == ANCHOR_PUBKEY`** (Horizon incluye transacciones de terceros: filtrarlas y paginar, máximo 5 páginas de 200; si no se completa ni se agota el historial, `ANCHOR_MISMATCH`): cada anclaje tiene su fila en `anchor_batches`, y esos lotes y sus hojas se recalculan desde las filas originales | `NOT_ANCHORED`, `ANCHOR_MISMATCH` |
 | **G5 Reserva y pago** | Ver abajo | `REPLAYED_RECEIPT`, `NONCE_MISMATCH` |
 
@@ -167,12 +167,12 @@ V2, V4–V8 dependen del XDR real de TW: confirmar nombres, memo, `maxTime` y fo
 - **Antifraud** `POST /verify-invoice {escrowId, milestoneIndex, skillPolicyHash, invoiceRaw}`: lee `receiver` y `amount` con su propio `GET`; exige `SHA256(invoiceRaw)` == `milestone_nonces.invoice_hash` (si no, 400); rechaza si el proveedor no coincide con `receiver` o está en lista de riesgo, si el monto no coincide, o si hay duplicado, cuenta cambiada o `risk_score >= 80`; firma e inserta el recibo (TTL 30 min).
 - **Humano:** el backend entrega el payload (`issuedAt`, `expiresAt`, TTL 30 min); tesorería lo firma con `signMessage` y firma `approve-milestones`.
 - **Nonce: una factura por hito.** `register-nonce` lee `evidence` on-chain y genera 32 bytes aleatorios; si el hito ya tiene nonce, 409.
-- **`anchorNow()`** (dentro de `apps/api`, con mutex, bajo demanda): si hay un lote `pending`, resolver ese primero (consultar su `tx_hash`; reenviar el mismo `merkle_root` solo si falló o venció). Si no, crear lote y hojas en una transacción con las filas sin `batch_id` (omitir las que no recalculan su hash o su `streamId`), guardar `tx_hash`, enviar pago de 1 stroop a `ANCHOR_SINK` con `Memo.hash(root)` y marcar `confirmed`. Una cuenta `ANCHOR` por BD.
+- **`anchorNow()`** (dentro de `apps/api`, con mutex, bajo demanda y al terminar cada corrida del agente; un fallo de ese anclaje no cambia el resultado de la compuerta): si hay un lote `pending`, resolver ese primero (consultar su `tx_hash`; reenviar el mismo `merkle_root` solo si falló o venció). Si no, crear lote y hojas en una transacción con las filas sin `batch_id` (omitir las que no recalculan su hash o su `streamId`), guardar `tx_hash`, enviar pago de 1 stroop a `ANCHOR_SINK` con `Memo.hash(root)` y marcar `confirmed`. Una cuenta `ANCHOR` por BD.
 
 ## 10. Criptografía
 - RFC 8785 con `canonicalize`. `formatUsdc(string|number)` → 7 decimales sin aritmética flotante; rechaza negativos, no finitos, exponenciales y > 7 decimales. `toStroops` → `bigint`.
 - `SKILL.md`: `\r\n` → `\n`, trim final, SHA-256. Mensaje firmado: `canonicalize({domain:"codewitness:v1:skill_policy", escrowId, skillPolicyHash, issuedAt})`.
-- Memoria: `stream_id = "{escrowId}:m{index}"`; escrituras serializadas por stream con su fila de `chain_head` (`INSERT … ON CONFLICT DO NOTHING`, `SELECT … FOR UPDATE`, insertar y actualizar la cabeza en la misma transacción); `canonical_payload` = canónico de `{domain:"codewitness:v1:memory", streamId, kind, payload}`; `entry_hash = SHA256(prev_hash || salt32 || canonical_payload)` (`prev_hash` inicial en ceros); firma Ed25519 de `entry_hash` con `MEMORY_SIGNING`.
+- Memoria: `stream_id = "{escrowId}:m{index}"`; escrituras serializadas por stream con su fila de `chain_head` (`INSERT … ON CONFLICT DO NOTHING`, `SELECT … FOR UPDATE`, insertar y actualizar la cabeza en la misma transacción); `canonical_payload` = canónico de `{domain:"codewitness:v1:memory", streamId, kind, payload}`; `payload.source` ∈ `invoice | tool | model | human` lo fija quien llama a `remember`, nunca el modelo; `entry_hash = SHA256(prev_hash || salt32 || canonical_payload)` (`prev_hash` inicial en ceros); firma Ed25519 de `entry_hash` con `MEMORY_SIGNING`.
 - Recibo antifraud: firma de `SHA256(canonical_payload)`. `receipt_hash = SHA256(salt32 || canonical_payload || signature)`.
 - Cavos: `Keypair.fromPublicKey(control).verify(Buffer.from(prefixedMessageBytes(bytes)), Buffer.from(sig))`. `prefixedMessageBytes` exige `Uint8Array`.
 - Merkle RFC 6962: hoja `SHA256(0x00||h)`, nodo `SHA256(0x01||L||R)`, impar sube sin duplicar; hojas ordenadas por `global_seq`; prueba `{leafIndex, treeSize, siblings}`.
@@ -209,9 +209,9 @@ PostgreSQL local, sin Docker: servicio `postgresql-x64-19`, puerto 5432, BD `cod
 
 Variables: `.env.example` de cada carpeta (en la web, copiar a `apps/web/.env.local`). `TW_API_KEY` (testnet) va en los `.env` de `apps/api`, `apps/antifraud` y `scripts`.
 
-`pnpm-workspace.yaml`: `packages/*`, `apps/*`. `package.json` raíz: `engines.node >=22`; scripts `dev` (`pnpm -r --parallel --stream --filter "./apps/*" dev`), `build`, `test` (`pnpm -r …`), `typecheck` (`tsc -p tsconfig.json`), `db:migrate` (`tsx packages/db/migrate.ts`), `seed:testnet` (`tsx scripts/seed.ts`); dependencias `@stellar/stellar-sdk`, `@code-witness/core` y `@code-witness/tw` (`workspace:*`); dev `tsx`.
+`pnpm-workspace.yaml`: `packages/*`, `apps/*`. `package.json` raíz: `engines.node >=22`; scripts `dev` (`pnpm -r --parallel --stream --filter "./apps/*" dev`), `build`, `test` (`pnpm -r …`), `typecheck` (`tsc -p tsconfig.json`), `lint` (`eslint .`), `check:env`, `db:migrate` (`tsx packages/db/migrate.ts`), `seed:testnet` (`tsx scripts/seed.ts`); dependencias `@stellar/stellar-sdk`, `@code-witness/core` y `@code-witness/tw` (`workspace:*`); dev `tsx`.
 
-`seed.ts`: no sobrescribe llaves sin `--force`; con Friendbot y `createAccount` crea `AGENT, ADMIN, PLATFORM, SUPPLIER, AUDITOR, SPONSOR, ANCHOR, ANCHOR_SINK, TEST_TREASURY`; genera `MEMORY_SIGNING` y `ANTIFRAUD` (sin cuenta); `changeTrust` USDC para `SUPPLIER, PLATFORM, TEST_TREASURY`; imprime cada `.env`.
+`seed.ts`: no sobrescribe llaves sin `--force`; con Friendbot y `createAccount` crea `AGENT, ADMIN, PLATFORM, SUPPLIER, AUDITOR, SPONSOR, ANCHOR, ANCHOR_SINK, TEST_TREASURY`; genera `MEMORY_SIGNING` y `ANTIFRAUD` (sin cuenta); `changeTrust` USDC para `SUPPLIER, PLATFORM, TEST_TREASURY`; escribe en el `.env` de cada proceso solo los valores vacíos y nunca imprime secretos. No hay `.env` en la raíz.
 
 | Endpoint de `api` | Función |
 |---|---|
@@ -247,7 +247,7 @@ Si el ciclo TW no cierra el 2, ambos se dedican a eso.
 - `canonical`: RFC 8785, `formatUsdc`, `toStroops`.
 - `chain`: payload, kind o stream alterado; llave ajena; hueco en la cadena; fila anclada o lote faltante; prueba Merkle alterada; `[a,b,c]` ≠ `[a,b,c,c]`; un stream contaminado no afecta a otro; escrituras concurrentes en un stream dan `seq` contiguo; los triggers rechazan `UPDATE` y `DELETE` (para simular manipulación, desactivarlos como superusuario); `v_chain_audit` marca la fila alterada.
 - `cavos-signature`: fixture de una firma real (con `"aprobación ñ"`) y signer en Horizon.
-- `withGate`: ninguna herramienta de pago sin compuerta; no acepta `receiver`, `amount` ni skill del LLM.
+- `withGate`: ninguna herramienta de pago sin compuerta; no acepta `receiver`, `amount` ni skill del LLM; intent de otro escrow o hito → `INTENT_MISMATCH`.
 - `gate`: caso feliz (hitos 1 y 3); 5a, 5b, 5c y restauración; falta de aprobación on-chain; recibo ajeno, consumido o vencido; `policy_yaml` alterado no cambia el umbral; varios fallos acumulados; resultado incierto mantiene el bloqueo.
 - `xdr-guard` (suite adicional por §8): XDR real aceptado y una mutación rechazada por cada capa V1–V8 y V10.
 
@@ -315,7 +315,4 @@ Material para el Scope of Work. No bloquean la demo ni la integración con Trust
 | Un solo rol SQL y llaves de la app en un mismo host | Roles separados y aislamiento físico de llaves |
 
 ## 19. Decisiones pendientes para los humanos
-- Ubicación definitiva: `services/*`, `db/`, `skills/` y `apps/agent` frente a las rutas de §4.
-- `.env` raíz único frente a secretos separados por proceso (§17).
-- Nombres de variables: `.env` raíz (`TW_API_BASE_URL`, `SPONSOR_SECRET`) frente a los de cada proceso (`TW_BASE_URL`, `SPONSOR_SECRET_KEY`).
 - Orden de rutas de comisiones (§6): evaluar `signXdr` + fee-bump antes que `invokeContract`.
