@@ -1,0 +1,12 @@
+{
+  "name": "@code-witness/agent",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@code-witness/core": "workspace:*"
+  }
+}
