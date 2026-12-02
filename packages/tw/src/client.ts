@@ -4,17 +4,17 @@ import { formatUsdc } from '@code-witness/core';
 import { Networks, TransactionBuilder } from '@stellar/stellar-sdk';
 import { escrowView, record, text, TwError } from './response.ts';
 
-const ROUTE = '/escrow/multi-release/v2';
-const SEND_ROUTE = '/stellar/send-transaction';
+export const ROUTE = '/escrow/multi-release/v2';
+export const SEND_ROUTE = '/stellar/send-transaction';
 const DEFAULT_TIMEOUT_MS = 30_000;
 const MAX_REASON_LENGTH = 500;
 const SUBMITTED = 'STELLAR_TX_SUBMITTED';
 /** Rechazos que garantizan que la transacción no llegó a la red. Todo lo demás es incierto. */
-const NEVER_SENT = new Set(['STELLAR_TX_FEE_BUMP_REJECTED']);
+export const NEVER_SENT = new Set(['STELLAR_TX_FEE_BUMP_REJECTED']);
 
 export interface TwConfig { baseUrl: string; apiKey: string; fetch?: typeof fetch; timeoutMs?: number }
 
-type Call = (path: string, body?: Record<string, unknown>) => Promise<unknown>;
+export type Call = (path: string, body?: Record<string, unknown>) => Promise<unknown>;
 
 async function problem(response: Response): Promise<TwError> {
   const body: unknown = await response.json().catch(() => null);
@@ -22,7 +22,7 @@ async function problem(response: Response): Promise<TwError> {
   return new TwError(code, `HTTP ${response.status}`);
 }
 
-function caller(config: TwConfig): Call {
+export function caller(config: TwConfig): Call {
   const send = config.fetch ?? fetch;
   return async (path, body) => {
     const response = await send(config.baseUrl + path, {
@@ -36,7 +36,7 @@ function caller(config: TwConfig): Call {
   };
 }
 
-async function build(call: Call, action: string, body: Record<string, unknown>): Promise<{ unsignedXdr: string }> {
+export async function build(call: Call, action: string, body: Record<string, unknown>): Promise<{ unsignedXdr: string }> {
   const response = record(await call(`${ROUTE}/${action}`, body), action);
   return { unsignedXdr: text(response['unsignedXdr'], 'unsignedXdr') };
 }
