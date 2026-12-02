@@ -1,0 +1,13 @@
+{
+  "name": "@code-witness/contracts",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./mocks": "./src/mocks.ts"
+  },
+  "dependencies": {
+    "@code-witness/core": "workspace:*"
+  }
+}

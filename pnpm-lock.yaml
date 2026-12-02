@@ -28,6 +28,12 @@ importers:
         specifier: ^5.9.0
         version: 5.9.3
 
+  apps/agent:
+    dependencies:
+      '@code-witness/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+
   apps/antifraud:
     dependencies:
       '@code-witness/core':
@@ -58,6 +64,12 @@ importers:
         specifier: workspace:*
         version: link:../core
 
+  packages/contracts:
+    dependencies:
+      '@code-witness/core':
+        specifier: workspace:*
+        version: link:../core
+
   packages/core: {}
 
   packages/db:
@@ -75,6 +87,24 @@ importers:
       '@code-witness/core':
         specifier: workspace:*
         version: link:../core
+
+  services/anchor:
+    dependencies:
+      '@code-witness/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+
+  services/antifraud:
+    dependencies:
+      '@code-witness/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+
+  services/gate:
+    dependencies:
+      '@code-witness/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
 
 packages:
 
