@@ -1,6 +1,11 @@
 .env
-.env.local
-.env.*.local
+.env.*
+!.env.example
+keys/*
+!keys/.gitkeep
+docs-cache/
 node_modules/
 .next/
-docs-cache/
+*.zip
+.claude/settings.local.json
+.claude/worktrees/

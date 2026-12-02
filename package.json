@@ -11,7 +11,9 @@
     "test": "pnpm -r test",
     "typecheck": "tsc -p tsconfig.json",
     "db:migrate": "tsx packages/db/migrate.ts",
-    "seed:testnet": "tsx scripts/seed.ts"
+    "seed:testnet": "tsx scripts/seed.ts",
+    "gen:keys": "tsx scripts/gen-keys.ts",
+    "check:env": "tsx scripts/check-env.ts"
   },
   "dependencies": {
     "@stellar/stellar-sdk": "^16.4.1",
