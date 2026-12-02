@@ -8,17 +8,19 @@
   "scripts": {
     "dev": "pnpm -r --parallel --stream --filter \"./apps/*\" dev",
     "build": "pnpm -r build",
-    "test": "pnpm -r test",
+    "test": "pnpm -r test && pnpm test:scripts",
     "typecheck": "tsc -p tsconfig.json",
     "db:migrate": "tsx packages/db/migrate.ts",
     "seed:testnet": "tsx scripts/seed.ts",
     "gen:keys": "tsx scripts/gen-keys.ts",
-    "check:env": "tsx scripts/check-env.ts"
+    "check:env": "tsx scripts/check-env.ts",
+    "test:scripts": "node --import tsx --test \"scripts/test/*.test.ts\""
   },
   "dependencies": {
     "@stellar/stellar-sdk": "^16.4.1",
     "@code-witness/core": "workspace:*",
-    "@code-witness/tw": "workspace:*"
+    "@code-witness/tw": "workspace:*",
+    "@code-witness/contracts": "workspace:*"
   },
   "devDependencies": {
     "tsx": "^4.23.0",

@@ -8,6 +8,9 @@ importers:
 
   .:
     dependencies:
+      '@code-witness/contracts':
+        specifier: workspace:*
+        version: link:packages/contracts
       '@code-witness/core':
         specifier: workspace:*
         version: link:packages/core
@@ -70,7 +73,11 @@ importers:
         specifier: workspace:*
         version: link:../core
 
-  packages/core: {}
+  packages/core:
+    dependencies:
+      '@stellar/stellar-sdk':
+        specifier: ^16.4.1
+        version: 16.4.1
 
   packages/db:
     dependencies:
@@ -84,9 +91,15 @@ importers:
 
   packages/tw:
     dependencies:
+      '@code-witness/contracts':
+        specifier: workspace:*
+        version: link:../contracts
       '@code-witness/core':
         specifier: workspace:*
         version: link:../core
+      '@stellar/stellar-sdk':
+        specifier: ^16.4.1
+        version: 16.4.1
 
   services/anchor:
     dependencies:
