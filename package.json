@@ -13,7 +13,6 @@
     "lint": "eslint .",
     "db:migrate": "tsx packages/db/migrate.ts",
     "seed:testnet": "tsx scripts/seed.ts",
-    "gen:keys": "tsx scripts/gen-keys.ts",
     "check:env": "tsx scripts/check-env.ts",
     "test:scripts": "node --import tsx --test \"scripts/test/*.test.ts\"",
     "eval:5a": "tsx scripts/eval-5a.ts"

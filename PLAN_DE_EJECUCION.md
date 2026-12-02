@@ -19,7 +19,7 @@ Horario: mañana 08:00–12:30, tarde 13:30–18:00, noche 19:00–22:00. ⇐ in
 
 | Bloque | A: tarea → terminado cuando | B: tarea → terminado cuando |
 |---|---|---|
-| **1** mié 2, 13:30–18:00 | Base local → `pnpm db:migrate` dice "al día" en ambas máquinas; `pnpm gen:keys` y `check:env` pasan | R2 → `scripts/rehearsal.ts` repite el ciclo con disputa; XDR en `packages/core/test/fixtures/` |
+| **1** mié 2, 13:30–18:00 | Base local → `pnpm db:migrate` dice "al día" en ambas máquinas; `pnpm seed:testnet` y `check:env` pasan | R2 → `scripts/rehearsal.ts` repite el ciclo con disputa; XDR en `packages/core/test/fixtures/` |
 | **2** mié 2, 19:00–22:00 | `canonical`, `skill` → test `canonical` en verde | Página mínima Cavos → login, `create`, trustline; cuenta G visible en `stellar.expert` |
 | **3** jue 3, 08:00–12:30 | `xdr-guard` V1–V6 → XDR real aceptado, una mutación rechazada por capa ⇐ fixtures de B1 | R1 → `fund` firmado con Cavos confirmado ⇐ A envía USDC testnet a la cuenta Cavos |
 | **4** jue 3, 13:30–18:00 | `cavos-prefix`, `register-skill` → test `cavos-signature` con firma real ⇐ fixture `signMessage` de B (15:00) | R3 → fee-bump con firma Cavos confirmado por RPC; ruta anotada en §14 |
@@ -52,9 +52,6 @@ Horario: mañana 08:00–12:30, tarde 13:30–18:00, noche 19:00–22:00. ⇐ in
 - **Nada llega a `main`** salvo orden explícita; reglas completas en `.claude/skills/flujo-de-ramas/SKILL.md`.
 - Cada persona edita sus carpetas. `packages/contracts`, `docs/` y la raíz: cambio pequeño en commit propio, avisando antes.
 - Conflicto en carpeta compartida: se resuelve en llamada, decide quien implementa ese contrato y ambos repiten las pruebas.
-
-## Decisiones pendientes
-- `.env` raíz único frente a secretos separados por proceso (§17), y nombres de variables de cada uno.
 
 ## Pendientes inmediatos
 - [ ] A: clave de `postgres` en `packages/db/.env`.
