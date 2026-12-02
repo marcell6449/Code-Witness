@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { AmountError, formatUsdc, toStroops } from '../src/index.ts';
+import { AmountError, formatUsdc, fromStroops, toStroops } from '../src/index.ts';
 
 describe('montos USDC', () => {
   it('completa siete decimales', () => {
@@ -17,4 +17,18 @@ describe('montos USDC', () => {
       assert.throws(() => formatUsdc(invalid), AmountError, 'monto inválido');
     });
   }
+});
+
+describe('fromStroops', () => {
+  it('convierte stroops a monto con 7 decimales', () => {
+    assert.equal(fromStroops(3_000_000n), '0.3000000', '3 000 000 stroops son 0.3');
+  });
+
+  it('es el inverso de toStroops', () => {
+    assert.equal(fromStroops(toStroops('12.0000001')), '12.0000001', 'ida y vuelta');
+  });
+
+  it('rechaza stroops negativos', () => {
+    assert.throws(() => fromStroops(-1n), AmountError, 'no hay montos negativos');
+  });
 });
