@@ -4,7 +4,7 @@
 export const PROCESS_ENVS = ['apps/api/.env', 'apps/antifraud/.env', 'scripts/.env', 'packages/db/.env', 'apps/web/.env.local'] as const;
 export type ProcessEnv = (typeof PROCESS_ENVS)[number];
 
-export type CheckCode = 'ENV_NOT_IGNORED' | 'ENV_FILE_MISSING' | 'ENV_EMPTY' | 'ENV_PENDING' | 'ENV_FORBIDDEN' | 'ENV_TEMPORARY_SECRET' | 'ENV_ROOT_FILE';
+export type CheckCode = 'ENV_NOT_IGNORED' | 'ENV_FILE_MISSING' | 'ENV_EMPTY' | 'ENV_PLACEHOLDER' | 'ENV_PENDING' | 'ENV_FORBIDDEN' | 'ENV_TEMPORARY_SECRET' | 'ENV_ROOT_FILE';
 export interface Finding { level: 'error' | 'warn'; code: CheckCode; file: string; variable?: string; message: string }
 
 export interface EnvFileState {
@@ -22,6 +22,8 @@ const TEMPORARY_SECRET = { file: 'scripts/.env', variable: 'AGENT_SECRET_KEY', r
 const SERVER_FORBIDDEN = /^(ADMIN|SUPPLIER|AUDITOR)_SECRET_KEY$/;
 const BROWSER_FORBIDDEN_NAME = /SECRET|API_KEY/;
 const CAVOS_SERVER_KEY_PREFIX = 'cav_';
+/** Marcadores de los .env.example que deben reemplazarse por el valor real. */
+const PLACEHOLDERS = ['CLAVE_LOCAL'];
 
 const finding = (level: Finding['level'], code: CheckCode, file: string, message: string, variable?: string): Finding =>
   ({ level, code, file, message, ...(variable ? { variable } : {}) });
@@ -47,6 +49,12 @@ function emptyFindings(state: EnvFileState): Finding[] {
       : finding('error', 'ENV_EMPTY', state.file, 'vacía', name));
 }
 
+function placeholderFindings(state: EnvFileState): Finding[] {
+  return [...state.actual]
+    .filter(([, value]) => PLACEHOLDERS.some((marker) => value.includes(marker)))
+    .map(([name]) => finding('error', 'ENV_PLACEHOLDER', state.file, 'conserva el marcador del ejemplo: pon el valor real', name));
+}
+
 function temporaryFindings(state: EnvFileState, today: string): Finding[] {
   if (state.file !== TEMPORARY_SECRET.file || !state.actual.get(TEMPORARY_SECRET.variable)) return [];
   const expired = today >= TEMPORARY_SECRET.removeFrom;
@@ -58,7 +66,7 @@ function temporaryFindings(state: EnvFileState, today: string): Finding[] {
 export function checkEnvFile(state: EnvFileState, today: string): Finding[] {
   const ignored = state.ignored ? [] : [finding('error', 'ENV_NOT_IGNORED', state.file, 'git no lo ignora')];
   if (!state.exists) return [...ignored, finding('error', 'ENV_FILE_MISSING', state.file, 'falta: copia su .env.example')];
-  return [...ignored, ...forbiddenFindings(state), ...emptyFindings(state), ...temporaryFindings(state, today)];
+  return [...ignored, ...forbiddenFindings(state), ...emptyFindings(state), ...placeholderFindings(state), ...temporaryFindings(state, today)];
 }
 
 /** Un .env en la raíz mezclaría los secretos de todos los procesos (§17). */

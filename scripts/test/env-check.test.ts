@@ -48,6 +48,11 @@ describe('checkEnvFile', () => {
     assert.deepEqual(codes(state('scripts/.env', {}, { AGENT_SECRET_KEY: 'S' }), AFTER), ['error:ENV_TEMPORARY_SECRET:AGENT_SECRET_KEY'], 'error desde el 3 dic');
   });
 
+  it('rechaza un valor que conserva el marcador del ejemplo', () => {
+    const url = 'postgres://postgres:CLAVE_LOCAL@localhost:5432/code_witness';
+    assert.deepEqual(codes(state('packages/db/.env', { MIGRATE_DATABASE_URL: url }, { MIGRATE_DATABASE_URL: url })), ['error:ENV_PLACEHOLDER:MIGRATE_DATABASE_URL'], 'falta la clave real');
+  });
+
   it('marca un archivo que git no ignora', () => {
     assert.deepEqual(codes(state('scripts/.env', {}, {}, { ignored: false })), ['error:ENV_NOT_IGNORED:'], 'debe estar ignorado');
   });
