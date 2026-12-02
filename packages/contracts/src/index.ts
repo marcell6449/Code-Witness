@@ -1,9 +1,13 @@
 // Contratos A <-> B. No se cambian sin avisar a la otra persona.
 // Formatos: JSON; montos string con 7 decimales; hashes y nonces hex de 64;
 // XDR y firmas base64; fechas ISO 8601 UTC; CORS solo http://localhost:3000.
-import type { AgentReleaseIntent, GateResult, MemoryKind, ReceiptPayload, ReceiptResult } from '@code-witness/core';
+import type { AgentReleaseIntent, Distribution, GateResult, MemoryKind, ReceiptPayload, ReceiptResult } from '@code-witness/core';
 
 export type { AgentReleaseIntent, GateFailure, GateResult, MemoryKind, ReceiptPayload, ReceiptResult } from '@code-witness/core';
+export type {
+  ApproveExpected, Distribution, EscrowMilestoneTerms, EscrowRoles, EscrowTerms, FundExpected, ResolveExpected,
+  XdrCheck, XdrContext, XdrExpected, XdrGuard, XdrLayer,
+} from '@code-witness/core';
 
 export interface ApiError { error: { code: string; message: string } }
 
@@ -18,6 +22,7 @@ export interface Tw {
   getEscrow(id: string): Promise<EscrowView>;
   buildApproveAndRelease(id: string, i: number, signer: string): Promise<{ unsignedXdr: string }>;
   buildDispute(id: string, i: number, signer: string, reason: string): Promise<{ unsignedXdr: string }>;
+  buildResolveDispute(id: string, i: number, signer: string, distributions: Distribution[]): Promise<{ unsignedXdr: string }>;
   submit(signedXdr: string): Promise<{ hash: string; status: 'SUCCESS' | 'FAILED' | 'UNKNOWN' }>;
 }
 
@@ -29,18 +34,6 @@ export interface AgentDeps {
   remember(escrowId: string, i: number, kind: MemoryKind, payload: Record<string, unknown>): Promise<{ entryId: number }>;
   verifyInvoice(escrowId: string, i: number, invoiceRaw: string): Promise<{ receiptId: number; result: ReceiptResult; reasons: string[] }>;
   requestRelease(intent: AgentReleaseIntent): Promise<RunGate>;
-}
-
-/** core/xdr-guard: A implementa, B consume. */
-export interface XdrExpected {
-  action: 'fund' | 'approve'; contractId: string; treasury: string; milestoneIndex?: number; amount?: string;
-  escrow: EscrowView; rpcUrl: string; horizonUrl: string;
-}
-export type XdrLayer = 'V1' | 'V2' | 'V3' | 'V4' | 'V5' | 'V6' | 'V7' | 'V8' | 'V10';
-export type XdrCheck = { ok: true; summary: Record<string, string> } | { ok: false; layer: XdrLayer; detail: string };
-export interface XdrGuard {
-  validateXdr(xdr: string, expected: XdrExpected): Promise<XdrCheck>;
-  validateSigned(unsignedXdr: string, signedXdr: string, expected: XdrExpected): Promise<XdrCheck>;
 }
 
 type MilestoneRef = { escrowId: string; milestoneIndex: number };

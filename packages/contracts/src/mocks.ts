@@ -1,15 +1,42 @@
 // Dobles para trabajar en paralelo. Solo para desarrollo.
-import type { AgentDeps, EscrowView, RunGate } from './index.ts';
+import type { AgentDeps, EscrowTerms, EscrowView, FundExpected, RunGate, Tw } from './index.ts';
 
 const G = 'G'.padEnd(56, 'A');
+const C = 'C'.padEnd(56, 'A');
+const AMOUNTS = ['0.3000000', '0.3000000', '0.4000000'];
+const HIGH_VALUE_INDEX = 2;
 
 export const mockEscrow: EscrowView = {
-  contractId: 'C'.padEnd(56, 'A'), roles: {}, balance: '1.0000000',
-  milestones: ['0.3000000', '0.3000000', '0.4000000'].map((amount, index) => ({
+  contractId: C, roles: {}, balance: '1.0000000',
+  milestones: AMOUNTS.map((amount, index) => ({
     index, amount, receiver: G, status: 'completed', evidence: 'ab'.repeat(32),
-    approvalsTarget: index === 2 ? 2 : 1, approvedBy: [], disputed: false, resolved: false, released: false,
+    approvalsTarget: index === HIGH_VALUE_INDEX ? 2 : 1, approvedBy: [], disputed: false, resolved: false, released: false,
   })),
 };
+
+const mockTerms: EscrowTerms = {
+  engagementId: 'mock', title: 'Mock', description: 'Mock', platformFee: 0, receiverMemo: 0, trustlineContract: C,
+  roles: { admin: G, platform: G, approvers: [G], serviceProviders: [G], releaseSigners: [G], disputeResolvers: [G], observers: [] },
+  milestones: AMOUNTS.map((amount, index) => ({
+    amount, receiver: G, description: `h${index + 1}`, status: 'pending', evidence: '',
+    approvals: { target: index === HIGH_VALUE_INDEX ? 2 : 1, approvalCount: 0, approvedBy: [] },
+    dispute: { isDisputed: false, reason: '', resolved: false }, released: false,
+  })),
+};
+
+/** Forma de XdrExpected para fund. Las direcciones son de relleno: no decodifican como cuentas reales. */
+export const mockFundExpected: FundExpected = {
+  action: 'fund', amount: '1.0000000', contractId: C, treasury: G, controlPubkey: G, usdcSac: C, escrow: mockTerms,
+  rpcUrl: 'https://soroban-testnet.stellar.org', horizonUrl: 'https://horizon-testnet.stellar.org', maxAuthExpirationLedger: 0,
+};
+
+export const mockTw = (escrow: EscrowView = mockEscrow, unsignedXdr = 'mock'): Tw => ({
+  getEscrow: async () => escrow,
+  buildApproveAndRelease: async () => ({ unsignedXdr }),
+  buildDispute: async () => ({ unsignedXdr }),
+  buildResolveDispute: async () => ({ unsignedXdr }),
+  submit: async () => ({ hash: '00'.repeat(32), status: 'SUCCESS' }),
+});
 
 const gate = (ok: boolean): RunGate => ({
   ok, auditLogId: 1,
