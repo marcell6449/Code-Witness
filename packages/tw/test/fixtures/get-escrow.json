@@ -1,0 +1,92 @@
+{
+  "type": "multi-release",
+  "contractId": "CCCUVPGCSROCGV7LXDYYWMLQZ5TG7ORMC3SFYWFJRG7IOLUAI6A4AHF5",
+  "contractBaseId": "CB3KMVI5ZB72YFCBFL2XCDAFNJWZUCSMFN56LMDQPFWD3T7DCW7C4NNA",
+  "engagementId": "fixture-1",
+  "title": "Fixture",
+  "description": "Fixture testnet",
+  "balance": 0,
+  "platformFee": 0,
+  "receiverMemo": 0,
+  "trustline": {
+    "address": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+    "contractId": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+    "symbol": "USDC"
+  },
+  "roles": {
+    "approvers": [
+      "GBNJ6JN4MI6TSMY4HTE2A4OANUCIEXQVCDFHOWV4PISXHOUJ6WNUNKSH",
+      "GBGSNPWKC33YQRHO75UO5CI572DSUHZJ23DB7QQ6JTW4AQL2VC6TES6M"
+    ],
+    "serviceProviders": [
+      "GDEDYZLG5UW4TJGGYICPQSR5DRLD2UDUTAGX533GS2SVII2IF2PGXG7D"
+    ],
+    "platform": "GBT7L4HARTRWBLV5QTCMWE265ODF5NCJDNHEJEGCBOZ6VAP5EAPHWY2B",
+    "releaseSigners": [
+      "GBNJ6JN4MI6TSMY4HTE2A4OANUCIEXQVCDFHOWV4PISXHOUJ6WNUNKSH"
+    ],
+    "disputeResolvers": [
+      "GARXQUOQ4DNTTMQUDABTITZTNJ2SSGVH3IKRXG6DBK3NM4UZN7GCQDZD"
+    ],
+    "admin": "GDY2RUUO34D5UQ4Z34XNHALHFLIAGQUZCDUNIGLQ3R5IITTZOH4AV56N",
+    "observers": []
+  },
+  "milestones": [
+    {
+      "description": "h1",
+      "status": "completed",
+      "evidence": "abababababababababababababababababababababababababababababababab",
+      "approvals": {
+        "target": 1,
+        "approvalCount": 0,
+        "approvedBy": []
+      },
+      "amount": 0.3,
+      "dispute": {
+        "isDisputed": false,
+        "reason": "",
+        "resolved": false
+      },
+      "released": false,
+      "receiver": "GDEDYZLG5UW4TJGGYICPQSR5DRLD2UDUTAGX533GS2SVII2IF2PGXG7D"
+    },
+    {
+      "description": "h2",
+      "status": "completed",
+      "evidence": "abababababababababababababababababababababababababababababababab",
+      "approvals": {
+        "target": 1,
+        "approvalCount": 0,
+        "approvedBy": []
+      },
+      "amount": 0.3,
+      "dispute": {
+        "isDisputed": true,
+        "reason": "alerta|cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+        "resolved": false
+      },
+      "released": false,
+      "receiver": "GDEDYZLG5UW4TJGGYICPQSR5DRLD2UDUTAGX533GS2SVII2IF2PGXG7D"
+    },
+    {
+      "description": "h3",
+      "status": "completed",
+      "evidence": "abababababababababababababababababababababababababababababababab",
+      "approvals": {
+        "target": 2,
+        "approvalCount": 1,
+        "approvedBy": [
+          "GBGSNPWKC33YQRHO75UO5CI572DSUHZJ23DB7QQ6JTW4AQL2VC6TES6M"
+        ]
+      },
+      "amount": 0.4,
+      "dispute": {
+        "isDisputed": false,
+        "reason": "",
+        "resolved": false
+      },
+      "released": false,
+      "receiver": "GDEDYZLG5UW4TJGGYICPQSR5DRLD2UDUTAGX533GS2SVII2IF2PGXG7D"
+    }
+  ]
+}
