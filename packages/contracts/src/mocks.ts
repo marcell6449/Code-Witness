@@ -1,5 +1,6 @@
 // Dobles para trabajar en paralelo. Solo para desarrollo.
-import type { AgentDeps, EscrowTerms, EscrowView, FundExpected, RunGate, Tw } from './index.ts';
+import { checkReleaseIntent, withSource } from '@code-witness/core';
+import type { AgentDeps, EscrowTerms, EscrowView, FundExpected, GateFailure, MilestoneRef, RunGate, Tw } from './index.ts';
 
 const G = 'G'.padEnd(56, 'A');
 const C = 'C'.padEnd(56, 'A');
@@ -44,8 +45,18 @@ const gate = (ok: boolean): RunGate => ({
   checks: (['G0', 'G1', 'G2', 'G3', 'G4', 'G5'] as const).map((id) => ({ id, status: ok ? 'ok' : id === 'G1' ? 'fail' : id === 'G5' ? 'skipped' : 'ok' })),
 });
 
-export const mockAgentDeps = (approve: boolean): AgentDeps => ({
-  remember: async () => ({ entryId: 1 }),
+const blocked = (failure: GateFailure): RunGate => ({ ok: false, auditLogId: 1, failures: [failure], checks: [] });
+
+/** Mismas reglas de intent y de origen que la implementación real; el resto responde según `approve`. */
+export const mockAgentDeps = (approve: boolean, run: MilestoneRef = { escrowId: C, milestoneIndex: 0 }): AgentDeps => ({
+  remember: async (_kind, source, payload) => {
+    const result = withSource(payload, source);
+    if (!result.ok) throw new Error(result.code);
+    return { entryId: 1 };
+  },
   verifyInvoice: async () => ({ receiptId: 1, result: approve ? 'approved' : 'rejected', reasons: approve ? [] : ['mock'] }),
-  requestRelease: async () => gate(approve),
+  requestRelease: async (rawIntent) => {
+    const intent = checkReleaseIntent(rawIntent, run);
+    return intent.ok ? gate(approve) : blocked(intent.failure);
+  },
 });
