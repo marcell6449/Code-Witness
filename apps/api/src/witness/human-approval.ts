@@ -18,8 +18,8 @@ export interface HumanApprovalDeps {
   milestone(ref: MilestoneRef): Promise<OnchainMilestone | null>;
   findNonce(ref: MilestoneRef): Promise<StoredNonce | null>;
   insertReceipt(receipt: SignedReceipt): Promise<{ id: number }>;
-  /** Envía approve-milestones firmado por la tesorería (fee-bump de B, nunca /stellar/send-transaction). */
-  submitApproval(signedXdr: string): Promise<Submitted>;
+  /** Envía approve-milestones firmado por la tesorería (fee-bump de B, nunca /stellar/send-transaction) para el hito revisado. */
+  submitApproval(signedXdr: string, ref: MilestoneRef): Promise<Submitted>;
   now(): Date; randomBytes(size: number): Uint8Array;
 }
 
@@ -95,5 +95,5 @@ export async function submitHumanApproval(request: Submit['in'], deps: HumanAppr
   const salt = deps.randomBytes(32);
   const receipt: SignedReceipt = { payload, canonicalPayload, signature, salt, receiptHash: receiptHashOf(salt, canonicalPayload, signature), issuerPubkey: c.policy.controlPubkey };
   const { id } = await deps.insertReceipt(receipt);
-  return { ...(await deps.submitApproval(request.signedXdr)), receiptId: id };
+  return { ...(await deps.submitApproval(request.signedXdr, ref)), receiptId: id };
 }

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { Account, Address, Keypair, Networks, Operation, StrKey, TransactionBuilder, xdr } from '@stellar/stellar-sdk';
-import { canonicalJson, prefixedMessageBytes, sha256, type SignedReceipt } from '@code-witness/core';
+import { canonicalJson, prefixedMessageBytes, sha256, type MilestoneRef, type SignedReceipt } from '@code-witness/core';
 import { buildServer } from '../src/server.ts';
 import { a15Routes } from '../src/witness/a15-routes.ts';
 import type { HumanApprovalDeps } from '../src/witness/human-approval.ts';
@@ -32,12 +32,13 @@ function approveXdr(milestoneIndex: number, signer = control): string {
 function setup() {
   const stored: SignedReceipt[] = [];
   const sent: string[] = [];
+  const refs: MilestoneRef[] = [];
   const human: HumanApprovalDeps = {
     activePolicy: async () => ({ escrowId: ESCROW, skillPolicyHash: sha256(Uint8Array.of(3)), signedPayload: new Uint8Array(), treasuryAccount: TREASURY, controlPubkey: control.publicKey(), signature: new Uint8Array(64), issuedAt: NOW }),
     milestone: async () => ({ amount: '4', receiver: SUPPLIER, status: 'completed', evidence: Buffer.from(NONCE.invoiceHash).toString('hex'), approvedBy: [], disputed: false, released: false }),
     findNonce: async () => NONCE,
     insertReceipt: async (receipt) => { stored.push(receipt); return { id: 77 }; },
-    submitApproval: async (signedXdr) => { sent.push(signedXdr); return { hash: 'h', status: 'SUCCESS' }; },
+    submitApproval: async (signedXdr, ref) => { sent.push(signedXdr); refs.push(ref); return { hash: 'h', status: 'SUCCESS' }; },
     now: () => NOW, randomBytes: (size) => new Uint8Array(size).fill(1),
   };
   const routes = [a15Routes({ human, witness: {} as WitnessViewDeps, attacks: null })];
@@ -47,7 +48,7 @@ function setup() {
     await app.close();
     return { status: response.statusCode, body: response.json() as Record<string, unknown> };
   };
-  return { stored, sent, request };
+  return { stored, sent, refs, request };
 }
 
 const sign = (canonical: string, key = control) => Buffer.from(key.sign(Buffer.from(prefixedMessageBytes(new TextEncoder().encode(canonical))))).toString('base64');
@@ -76,6 +77,7 @@ describe('aprobación humana', () => {
     assert.deepEqual(body, { hash: 'h', status: 'SUCCESS', receiptId: 77 });
     assert.equal(s.stored[0]?.issuerPubkey, control.publicKey(), 'emisor: clave de control');
     assert.equal(s.sent.length, 1, 'aprobación enviada');
+    assert.deepEqual(s.refs, [{ escrowId: ESCROW, milestoneIndex: 2 }], 'el patrocinio recibe el hito revisado');
   });
 
   it('rechaza cada campo alterado del payload', async () => {

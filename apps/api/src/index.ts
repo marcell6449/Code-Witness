@@ -4,8 +4,11 @@ import { readFile } from 'node:fs/promises';
 import { createPool, insertNonce, loadEnv } from '@code-witness/db';
 import { loadGateConfig } from './gate/gate-config.ts';
 import { a15Routes } from './witness/a15-routes.ts';
-import { createA15Deps, sponsorPending } from './witness/a15-wiring.ts';
-import { createTw } from '@code-witness/tw';
+import { createA15Deps } from './witness/a15-wiring.ts';
+import { createTw, createTwOps } from '@code-witness/tw';
+import { sponsorRoutes } from './sponsor/routes.ts';
+import { createSponsorDeps, loadSponsorConfig, sponsoredApproval } from './sponsor/wiring.ts';
+import { buildRoutes } from './tw/routes.ts';
 import { loadConfig, type ApiConfig } from './config.ts';
 import { createSignerLoader } from './horizon.ts';
 import { buildServer } from './server.ts';
@@ -42,11 +45,13 @@ function nonceDeps(config: ApiConfig): RegisterNonceDeps {
 async function main(): Promise<void> {
   loadEnv(new URL('../.env', import.meta.url));
   const config = loadConfig(process.env);
+  const sponsor = createSponsorDeps(createPool(config.databaseUrl), loadSponsorConfig(process.env));
   const a15 = createA15Deps({
     pool: createPool(config.databaseUrl), tw: createTw({ baseUrl: config.twBaseUrl, apiKey: config.twApiKey }), skillFilePath: config.skillFilePath,
-    gate: loadGateConfig(process.env), demoMode: process.env.DEMO_MODE === 'true', submitApproval: sponsorPending,
+    gate: loadGateConfig(process.env), demoMode: process.env.DEMO_MODE === 'true', submitApproval: sponsoredApproval(sponsor),
   });
   const routes = [witnessRoutes(witnessDeps(config)), nonceRoutes(nonceDeps(config)), a15Routes(a15)];
+  routes.push(sponsorRoutes(sponsor), buildRoutes(createTwOps({ baseUrl: config.twBaseUrl, apiKey: config.twApiKey })));
   const app = await buildServer({ routes, logger: true });
   await app.listen({ host: HOST, port: config.port });
 }
