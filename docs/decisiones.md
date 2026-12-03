@@ -43,6 +43,8 @@ Ni `CLAUDE.md` ni este documento fijan el proveedor (solo `scripts/eval-5a.ts` u
 
 `apps/api` **no arranca** sin esas dos variables (pedido en F-05): hasta rellenarlas tampoco hay `register-skill` ni fondeo desde esa app.
 
+**Actualización (3 dic, rama `c/interfaz`):** al pedirse mover el SDK que ya usaba `eval:5a` a `packages/agent`, hay adaptador (`packages/agent/src/anthropic.ts`) y `apps/api` lo usa con `LLM_API_KEY` y `LLM_MODEL`; el medidor usa el mismo bucle, prompt, herramientas y adaptador. Sin fallback a otro modelo ante una negativa: la corrida se detiene y no se paga. **PENDIENTE PARA LOS HUMANOS:** confirmar el proveedor y rellenar las dos variables. Revertirlo: pasar `llm: null` en `apps/api/src/index.ts` (la ruta vuelve a responder 503).
+
 ## D7. Corrida sin memoria: veto en la compuerta (3 dic) — implementado; **revisión humana: pagos y auditoría**
 
 Si el agente no puede escribir memoria, pide la liberación con un veto (`GATE_UNAVAILABLE`). La compuerta evalúa G0–G4, suma el veto, no ejecuta G5 y audita. El veto solo endurece: no puede quitar fallos ni aprobar. Hace falta porque en 5b la fila inyectada ocupa `(stream_id, seq)` en la cabeza + 1 y toda escritura posterior del hito falla; así la demo sigue mostrando `INVALID_SIG` / `UNKNOWN_ISSUER` / `BROKEN_CHAIN`. Ese hito queda sin poder pagarse.

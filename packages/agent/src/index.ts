@@ -1,5 +1,6 @@
 // Agente de tesorería (CLAUDE.md §3, §7, §10): sin llaves ni SQL; solo actúa mediante AgentDeps.
 export { parseReply, type LlmClient, type LlmMessage, type LlmReply, type LlmRequest, type LlmToolCall, type LlmToolResult, type LlmToolSpec } from './llm.ts';
+export { anthropicLlm, buildLlmParams, DEFAULT_EFFORT, isTransientLlmError, LLM_EFFORTS, sdkCreate, type CreateMessage, type LlmEffort, type LlmParams, type LlmResponse, type LlmSettings } from './anthropic.ts';
 export { planTurn, RELEASE_TOOL, REMEMBER_TOOL, TOOLS, VERIFY_TOOL, type ToolAction, type TurnPlan } from './tools.ts';
 export { operatorMessage, systemPrompt } from './prompt.ts';
 export { DEFAULT_LIMITS, type AgentRunDeps, type RunInput, type RunLimits, type RunResult } from './session.ts';

@@ -13,6 +13,8 @@ import { sponsorRoutes } from './sponsor/routes.ts';
 import { createSponsorDeps, loadSponsorConfig, sponsoredApproval } from './sponsor/wiring.ts';
 import { buildRoutes } from './tw/routes.ts';
 import type { FastifyPluginAsync } from 'fastify';
+import type { LlmClient } from '@code-witness/agent';
+import { createApiLlm } from './agent/llm.ts';
 import { agentRoutes } from './agent/routes.ts';
 import { createRunService } from './agent/run-service.ts';
 import { createRunServiceDeps } from './agent/wiring.ts';
@@ -50,29 +52,27 @@ function nonceDeps(config: ApiConfig): RegisterNonceDeps {
 }
 
 /** Un solo createWitness: un solo anclador (mutex) para la compuerta, el agente y la disputa. */
-function witnessRoutesOfGate(config: ApiConfig): FastifyPluginAsync[] {
+function witnessRoutesOfGate(config: ApiConfig, llm: LlmClient): FastifyPluginAsync[] {
   const pool = createPool(config.databaseUrl);
   const tw = createTw({ baseUrl: config.twBaseUrl, apiKey: config.twApiKey });
   const gate = loadGateConfig(process.env);
   const witness = createWitness(pool, tw, createSignerLoader({ horizonUrl: config.horizonUrl, fetch }), config, gate);
-  // BLOQUEADO-HUMANO: falta fijar el proveedor del modelo; sin adaptador, /api/agent/run responde 503.
-  const agent = createRunService(createRunServiceDeps({ witness, skillFilePath: config.skillFilePath, llm: null }));
+  const agent = createRunService(createRunServiceDeps({ witness, skillFilePath: config.skillFilePath, llm }));
   return [disputeRoutes(createDisputeDeps({ pool, tw, gate, anchorer: witness.anchorer })), agentRoutes(agent)];
 }
 
 async function main(): Promise<void> {
   loadEnv(new URL('../.env', import.meta.url));
   const config = loadConfig(process.env);
-  const llm = loadLlmConfig(process.env);
+  const llm = createApiLlm(loadLlmConfig(process.env));
   const sponsor = createSponsorDeps(createPool(config.databaseUrl), loadSponsorConfig(process.env));
   const a15 = createA15Deps({
     pool: createPool(config.databaseUrl), tw: createTw({ baseUrl: config.twBaseUrl, apiKey: config.twApiKey }), skillFilePath: config.skillFilePath,
     gate: loadGateConfig(process.env), demoMode: process.env.DEMO_MODE === 'true', submitApproval: sponsoredApproval(sponsor),
   });
-  const routes = [witnessRoutes(witnessDeps(config)), nonceRoutes(nonceDeps(config)), a15Routes(a15), ...witnessRoutesOfGate(config)];
+  const routes = [witnessRoutes(witnessDeps(config)), nonceRoutes(nonceDeps(config)), a15Routes(a15), ...witnessRoutesOfGate(config, llm)];
   routes.push(sponsorRoutes(sponsor), buildRoutes(createTwOps({ baseUrl: config.twBaseUrl, apiKey: config.twApiKey })));
   const app = await buildServer({ routes, logger: true });
-  app.log.warn({ code: 'LLM_ADAPTER_PENDING', model: llm.model }, 'sin adaptador de modelo: POST /api/agent/run responde 503');
   await app.listen({ host: HOST, port: config.port });
 }
 
