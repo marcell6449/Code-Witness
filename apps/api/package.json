@@ -3,8 +3,17 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "scripts": {
+    "dev": "tsx src/dev.ts",
+    "test": "node --import tsx --test \"test/*.test.ts\"",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
   "dependencies": {
+    "@code-witness/contracts": "workspace:*",
     "@code-witness/core": "workspace:*",
-    "@code-witness/db": "workspace:*"
+    "@code-witness/db": "workspace:*",
+    "@code-witness/tw": "workspace:*",
+    "@stellar/stellar-sdk": "^16.4.1",
+    "fastify": "^5.3.3"
   }
 }
