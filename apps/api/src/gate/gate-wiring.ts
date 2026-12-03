@@ -5,7 +5,7 @@ import { randomBytes } from 'node:crypto';
 import type { CreateAgentDeps, EscrowView, Tw } from '@code-witness/contracts';
 import {
   createAnchorer, createHorizonAnchorReader, createMemoryWriter, createStellarAnchorChain, skillPolicyHash, withGate,
-  type Anchorer, type GateDeps, type GateSnapshot, type MilestoneRef, type OnchainMilestone,
+  type AnchorChain, type Anchorer, type GateDeps, type GateSnapshot, type HorizonAnchorReader, type MilestoneRef, type OnchainMilestone,
 } from '@code-witness/core';
 import {
   activePolicy, batchByRoot, consumeReservation, createAnchorStore, createMemoryStore, findNonce, insertAudit, latestReceipts,
@@ -73,24 +73,35 @@ function payment(s: Sources, tw: Tw): GateDeps['payment'] {
   };
 }
 
-function anchorer(s: Sources): Anchorer {
+/** Acceso al ledger de anclajes: escritura (RPC) y lectura (Horizon). */
+export interface LedgerPorts { chain: AnchorChain; reader: HorizonAnchorReader }
+
+function stellarLedger(config: ApiConfig, gate: GateConfig): LedgerPorts {
+  return {
+    chain: createStellarAnchorChain({ rpcUrl: gate.rpcUrl, anchor: gate.anchor, sinkPubkey: gate.anchorSink }),
+    reader: createHorizonAnchorReader({ horizonUrl: config.horizonUrl, anchorPubkey: gate.anchor.publicKey() }),
+  };
+}
+
+function anchorer(s: Sources, chain: AnchorChain): Anchorer {
   return createAnchorer({
-    store: createAnchorStore(s.pool),
-    chain: createStellarAnchorChain({ rpcUrl: s.gate.rpcUrl, anchor: s.gate.anchor, sinkPubkey: s.gate.anchorSink }),
+    store: createAnchorStore(s.pool), chain,
     nowSeconds: () => Math.floor(Date.now() / 1000), sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
     confirmTimeoutMs: ANCHOR_CONFIRM_MS, pollMs: POLL_MS,
   });
 }
 
-export function createWitness(pool: pg.Pool, tw: Tw, loadSigners: LoadSigners, config: ApiConfig, gateConfig: GateConfig): WitnessWiring {
+/** `ledger` solo se inyecta en pruebas; apps/api usa Stellar. */
+export function createWitness(
+  pool: pg.Pool, tw: Tw, loadSigners: LoadSigners, config: ApiConfig, gateConfig: GateConfig, ledger: LedgerPorts = stellarLedger(config, gateConfig),
+): WitnessWiring {
   const sources: Sources = { pool, tw, loadSigners, config, gate: gateConfig };
-  const anchors = anchorer(sources);
-  const horizon = createHorizonAnchorReader({ horizonUrl: config.horizonUrl, anchorPubkey: gateConfig.anchor.publicKey() });
+  const anchors = anchorer(sources, ledger.chain);
   const gate = withGate({
     loadSnapshot: snapshotLoader(sources),
     anchors: {
       anchorPubkey: gateConfig.anchor.publicKey(), anchorNow: () => anchors.anchorNow(),
-      locate: (seqs) => locateBatches(pool, seqs), batchByRoot: (root) => batchByRoot(pool, root), ...horizon,
+      locate: (seqs) => locateBatches(pool, seqs), batchByRoot: (root) => batchByRoot(pool, root), ...ledger.reader,
     },
     payment: payment(sources, tw), audit: (record) => insertAudit(pool, 'release', record), timeoutMs: GATE_TIMEOUT_MS,
   });

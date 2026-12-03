@@ -72,6 +72,9 @@ importers:
 
   apps/api:
     dependencies:
+      '@code-witness/agent':
+        specifier: workspace:*
+        version: link:../../packages/agent
       '@code-witness/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts

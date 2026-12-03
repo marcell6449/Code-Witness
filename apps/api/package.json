@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "dependencies": {
+    "@code-witness/agent": "workspace:*",
     "@code-witness/contracts": "workspace:*",
     "@code-witness/core": "workspace:*",
     "@code-witness/db": "workspace:*",

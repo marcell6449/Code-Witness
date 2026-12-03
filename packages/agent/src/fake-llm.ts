@@ -35,7 +35,8 @@ function contentsOf(request: LlmRequest): Record<string, unknown>[] {
     .map((result) => JSON.parse(result.content) as Record<string, unknown>);
 }
 
-const entryIdsOf = (request: LlmRequest): number[] => contentsOf(request).map((content) => content.entryId).filter((id): id is number => typeof id === 'number');
+const entryIdsOf = (request: LlmRequest): number[] =>
+  [...new Set(contentsOf(request).map((content) => content.entryId).filter((id): id is number => typeof id === 'number'))];
 
 const one = (name: string, input: unknown): LlmReply => ({ type: 'tool_calls', calls: [{ id: `fake-${name}`, name, input }] });
 
