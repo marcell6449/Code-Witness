@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import { checkEnvFile, checkRootEnv, type EnvFileState, type ProcessEnv } from '../lib/env-check.ts';
 import { parseEnv } from '../lib/env-file.ts';
@@ -17,9 +17,15 @@ describe('checkEnvFile', () => {
 
   it('marca como error una variable vacía', () => {
     assert.deepEqual(codes(state('apps/api/.env', { PORT: '' }, { PORT: '' })), ['error:ENV_EMPTY:PORT'], 'PORT vacía es error');
+  });
+
+  it('apps/antifraud/.env.example declara RISK_LIST sin valor', () => {
     const example = parseEnv(readFileSync(new URL('../../apps/antifraud/.env.example', import.meta.url), 'utf8'));
-    assert.equal(example.get('RISK_LIST'), '', 'RISK_LIST figura en el ejemplo de antifraud, sin valor');
-    assert.deepEqual(checkEnvFile({ file: 'apps/antifraud/.env', ignored: true, exists: true, example: new Map([['RISK_LIST', '']]), actual: new Map() }), [], 'es opcional');
+    assert.equal(example.get('RISK_LIST'), '', 'declarada y vacía');
+  });
+
+  it('RISK_LIST es opcional: ausente o vacía no es hallazgo', () => {
+    assert.deepEqual(codes(state('apps/antifraud/.env', { RISK_LIST: '' }, {})), [], 'antifraud arranca sin lista de riesgo');
   });
 
   it('solo avisa si falta un valor que llega en un bloque posterior', () => {
@@ -67,6 +73,17 @@ describe('checkEnvFile', () => {
 
   it('marca un archivo que falta', () => {
     assert.deepEqual(codes(state('scripts/.env', { A: '' }, {}, { exists: false })), ['error:ENV_FILE_MISSING:'], 'falta el archivo');
+  });
+});
+
+describe('referencias de los .env.example', () => {
+  it('toda ruta de docs/ citada en un ejemplo existe', () => {
+    for (const folder of ['apps/api', 'apps/antifraud', 'apps/web', 'scripts', 'packages/db']) {
+      const text = readFileSync(new URL(`../../${folder}/.env.example`, import.meta.url), 'utf8');
+      for (const [path] of text.matchAll(/docs\/[\w./-]+\.md/g)) {
+        assert.ok(existsSync(new URL(`../../${path}`, import.meta.url)), `${folder}/.env.example cita ${path}, que no existe`);
+      }
+    }
   });
 });
 
