@@ -19,6 +19,7 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@code-witness/contracts": "workspace:*",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0"
   }

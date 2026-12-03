@@ -122,6 +122,9 @@ importers:
         specifier: ^19.3.1
         version: 19.3.1(react@19.3.1)
     devDependencies:
+      '@code-witness/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
       '@types/react':
         specifier: ^19.3.3
         version: 19.3.3
