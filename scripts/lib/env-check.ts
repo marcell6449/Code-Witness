@@ -16,7 +16,7 @@ export interface EnvFileState {
 
 /** Se completan en bloques posteriores (deploy del escrow, Cavos, agente): vacías solo avisan. */
 const FILLED_LATER = new Set([
-  'ESCROW_CONTRACT_ID', 'NEXT_PUBLIC_ESCROW_CONTRACT_ID', 'USDC_SAC_ID', 'NEXT_PUBLIC_USDC_SAC_ID',
+  'NEXT_PUBLIC_ESCROW_CONTRACT_ID', 'USDC_SAC_ID', 'NEXT_PUBLIC_USDC_SAC_ID',
   'TREASURY_CAVOS_PUBKEY', 'NEXT_PUBLIC_CAVOS_APP_ID', 'LLM_API_KEY', 'LLM_MODEL',
 ]);
 /** La llave del agente vive solo en apps/api (§5); su uso temporal en scripts terminó el 2 dic. */

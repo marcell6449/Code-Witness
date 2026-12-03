@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import { checkEnvFile, checkRootEnv, type EnvFileState, type ProcessEnv } from '../lib/env-check.ts';
+import { parseEnv } from '../lib/env-file.ts';
 
 function state(file: ProcessEnv, example: Record<string, string>, actual: Record<string, string>, extra: Partial<EnvFileState> = {}): EnvFileState {
   return { file, ignored: true, exists: true, example: new Map(Object.entries(example)), actual: new Map(Object.entries(actual)), ...extra };
@@ -18,7 +20,13 @@ describe('checkEnvFile', () => {
   });
 
   it('solo avisa si falta un valor que llega en un bloque posterior', () => {
-    assert.deepEqual(codes(state('apps/api/.env', { ESCROW_CONTRACT_ID: '' }, {})), ['warn:ENV_PENDING:ESCROW_CONTRACT_ID'], 'debe ser aviso');
+    const found = codes(state('apps/web/.env.local', { NEXT_PUBLIC_ESCROW_CONTRACT_ID: '' }, {}));
+    assert.deepEqual(found, ['warn:ENV_PENDING:NEXT_PUBLIC_ESCROW_CONTRACT_ID'], 'debe ser aviso');
+  });
+
+  it('apps/api/.env.example no declara ESCROW_CONTRACT_ID: ningún código la lee', () => {
+    const example = parseEnv(readFileSync(new URL('../../apps/api/.env.example', import.meta.url), 'utf8'));
+    assert.equal(example.has('ESCROW_CONTRACT_ID'), false, 'el escrowId llega en cada petición');
   });
 
   it('rechaza el secreto de ADMIN en apps/api (§3)', () => {
