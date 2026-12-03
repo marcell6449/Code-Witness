@@ -17,6 +17,8 @@ const FILLED_LATER = new Set([
   'ESCROW_CONTRACT_ID', 'NEXT_PUBLIC_ESCROW_CONTRACT_ID', 'USDC_SAC_ID', 'NEXT_PUBLIC_USDC_SAC_ID',
   'TREASURY_CAVOS_PUBKEY', 'NEXT_PUBLIC_CAVOS_APP_ID', 'LLM_API_KEY', 'LLM_MODEL',
 ]);
+/** Vacías son una elección válida. */
+const OPTIONAL = new Map([['LLM_BASE_URL', 'vacía; opcional (sin ella el agente usa el adaptador anterior, basado en SDK)']]);
 /** apps/api no arranca sin las variables del modelo: allí vacías son error. */
 const REQUIRED_IN_API = new Set(['LLM_API_KEY', 'LLM_MODEL']);
 const isPending = (file: ProcessEnv, name: string): boolean => FILLED_LATER.has(name) && !(file === 'apps/api/.env' && REQUIRED_IN_API.has(name));
@@ -44,12 +46,18 @@ function forbiddenFindings(state: EnvFileState): Finding[] {
     .map(([name]) => finding('error', 'ENV_FORBIDDEN', state.file, 'este proceso no puede tener esta llave (§3)', name));
 }
 
+function emptyFinding(file: ProcessEnv, name: string): Finding {
+  const optional = OPTIONAL.get(name);
+  if (optional !== undefined) return finding('warn', 'ENV_PENDING', file, optional, name);
+  return isPending(file, name)
+    ? finding('warn', 'ENV_PENDING', file, 'vacía; se completa en un bloque posterior', name)
+    : finding('error', 'ENV_EMPTY', file, 'vacía', name);
+}
+
 function emptyFindings(state: EnvFileState): Finding[] {
   return [...state.example.keys()]
     .filter((name) => !state.actual.get(name))
-    .map((name) => isPending(state.file, name)
-      ? finding('warn', 'ENV_PENDING', state.file, 'vacía; se completa en un bloque posterior', name)
-      : finding('error', 'ENV_EMPTY', state.file, 'vacía', name));
+    .map((name) => emptyFinding(state.file, name));
 }
 
 function placeholderFindings(state: EnvFileState): Finding[] {
