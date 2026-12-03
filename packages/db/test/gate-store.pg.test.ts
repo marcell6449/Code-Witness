@@ -2,12 +2,14 @@
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { after, before, describe, it } from 'node:test';
-import { Keypair, StrKey } from '@stellar/stellar-sdk';
+import { Keypair } from '@stellar/stellar-sdk';
 import { receiptPayload, signAntifraudReceipt, type MilestoneRef } from '@code-witness/core';
 import type pg from 'pg';
 import { blockedReservation, consumeReservation, createPool, recordAction, updateAction, insertAudit, insertNonce, insertReceipt, latestReceipts, releaseReservation, reserve } from '../src/index.ts';
+import { createEscrowTracker } from './pg-cleanup.ts';
 
 const url = process.env.TEST_DATABASE_URL;
+const escrows = createEscrowTracker(url);
 
 async function seed(pool: pg.Pool, ref: MilestoneRef, results: ('approved' | 'rejected')[]): Promise<number[]> {
   await insertNonce(pool, ref, new Uint8Array(randomBytes(32)), new Uint8Array(randomBytes(32)));
@@ -22,9 +24,9 @@ async function seed(pool: pg.Pool, ref: MilestoneRef, results: ('approved' | 're
 
 describe('compuerta en PostgreSQL', { skip: url === undefined ? 'sin TEST_DATABASE_URL' : false }, () => {
   let pool: pg.Pool;
-  const ref = (): MilestoneRef => ({ escrowId: StrKey.encodeContract(randomBytes(32)), milestoneIndex: 0 });
+  const ref = (): MilestoneRef => ({ escrowId: escrows.next(), milestoneIndex: 0 });
   before(() => { pool = createPool(url ?? ''); });
-  after(() => pool.end());
+  after(async () => { await escrows.cleanup(); await pool.end(); });
 
   it('dos reservas concurrentes del mismo hito: solo una gana', async () => {
     const target = ref();

@@ -2,19 +2,21 @@
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { after, before, describe, it } from 'node:test';
-import { Keypair, StrKey } from '@stellar/stellar-sdk';
+import { Keypair } from '@stellar/stellar-sdk';
 import { receiptPayload, signAntifraudReceipt } from '@code-witness/core';
 import type pg from 'pg';
 import { createPool, findNonce, insertNonce, insertReceipt, invoiceUsedElsewhere } from '../src/index.ts';
+import { createEscrowTracker } from './pg-cleanup.ts';
 
 const url = process.env.TEST_DATABASE_URL;
+const escrows = createEscrowTracker(url);
 
 describe('nonces y recibos en PostgreSQL', { skip: url === undefined ? 'sin TEST_DATABASE_URL' : false }, () => {
   let pool: pg.Pool;
-  const ref = { escrowId: StrKey.encodeContract(randomBytes(32)), milestoneIndex: 1 };
+  const ref = { escrowId: escrows.next(), milestoneIndex: 1 };
   const invoiceHash = new Uint8Array(randomBytes(32));
   before(() => { pool = createPool(url ?? ''); });
-  after(() => pool.end());
+  after(async () => { await escrows.cleanup(); await pool.end(); });
 
   it('un nonce por hito: el segundo no se inserta', async () => {
     assert.equal(await insertNonce(pool, ref, new Uint8Array(randomBytes(32)), invoiceHash), true, 'primero');
