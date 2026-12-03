@@ -4,7 +4,9 @@
 export const PROCESS_ENVS = ['apps/api/.env', 'apps/antifraud/.env', 'scripts/.env', 'packages/db/.env', 'apps/web/.env.local'] as const;
 export type ProcessEnv = (typeof PROCESS_ENVS)[number];
 
-export type CheckCode = 'ENV_NOT_IGNORED' | 'ENV_FILE_MISSING' | 'ENV_EMPTY' | 'ENV_PLACEHOLDER' | 'ENV_PENDING' | 'ENV_FORBIDDEN' | 'ENV_ROOT_FILE';
+export type CheckCode =
+  | 'ENV_NOT_IGNORED' | 'ENV_FILE_MISSING' | 'ENV_EMPTY' | 'ENV_PLACEHOLDER' | 'ENV_PENDING' | 'ENV_FORBIDDEN' | 'ENV_ROOT_FILE'
+  | 'SCALE_INVALID' | 'SCALE_MISMATCH' | 'SCALE_POLICY_MISMATCH' | 'SKILL_HASH_MISMATCH' | 'SKILL_UNREADABLE';
 export interface Finding { level: 'error' | 'warn'; code: CheckCode; file: string; variable?: string; message: string }
 
 export interface EnvFileState {
