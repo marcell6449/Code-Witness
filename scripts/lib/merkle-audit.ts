@@ -28,7 +28,7 @@ export function rootFromProof(leaf: Buffer, proof: Pick<ProofBody, 'leafIndex' |
   return sn === 0 ? current : null;
 }
 
-export interface AuditTarget { apiUrl: string; horizonUrl: string; escrowId: string; globalSeq: number; anchorPubkey?: string }
+export interface AuditTarget { apiUrl: string; horizonUrl: string; escrowId: string; globalSeq: number; anchorPubkey: string }
 
 async function getJson(fetcher: typeof fetch, url: string): Promise<Record<string, unknown>> {
   const response = await fetcher(url, { signal: AbortSignal.timeout(15_000) });
@@ -46,11 +46,11 @@ function rowHash(witness: Record<string, unknown>, globalSeq: number): string | 
   return typeof hash === 'string' && HEX_64.test(hash) ? hash : null;
 }
 
-function checkLedger(tx: Record<string, unknown>, root: Buffer, anchorPubkey: string | undefined): string[] {
+function checkLedger(tx: Record<string, unknown>, root: Buffer, anchorPubkey: string): string[] {
   const problems: string[] = [];
   if (tx.successful !== true) problems.push('la tx de anclaje no fue exitosa');
   if (tx.memo_type !== 'hash' || typeof tx.memo !== 'string' || !Buffer.from(tx.memo, 'base64').equals(root)) problems.push('MEMO_HASH distinto de la raíz recalculada');
-  if (anchorPubkey !== undefined && tx.source_account !== anchorPubkey) problems.push('la tx no la firmó la cuenta ANCHOR indicada');
+  if (anchorPubkey === '' || tx.source_account !== anchorPubkey) problems.push('la tx no la firmó la cuenta ANCHOR indicada (ANCHOR_PUBKEY obligatoria)');
   return problems;
 }
 

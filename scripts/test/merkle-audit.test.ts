@@ -59,6 +59,11 @@ describe('auditLeaf', () => {
     assert.equal((await auditLeaf(target, fake(root, true, 'GOTRA'))).ok, false);
   });
 
+  it('rechaza sin cuenta ANCHOR fijada: no se acepta una raíz anclada por cualquier cuenta', async () => {
+    const audit = await auditLeaf({ ...target, anchorPubkey: '' }, fake(root));
+    assert.equal(audit.ok, false, 'sin ANCHOR_PUBKEY no hay verificación de source_account');
+  });
+
   it('rechaza si la fila no está en las trazas', async () => {
     assert.equal((await auditLeaf({ ...target, globalSeq: 10 }, fake(root))).ok, false);
   });
