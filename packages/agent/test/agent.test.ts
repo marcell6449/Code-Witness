@@ -120,4 +120,49 @@ describe('runTreasuryAgent (B13)', () => {
     assert.ok(seenPrompts[0]?.includes('evidenceEntryId=41'), 'prompt incluye evidenceEntryId real');
     assert.ok(seenToolResults[0]?.includes('"memoryEntryId":43'), 'verify_invoice devuelve memoryEntryId real');
   });
+
+  it('remember fija source=model, rechaza source forjado y respeta maxSteps/refusal', async () => {
+    const sources: string[] = [];
+    const createDeps: CreateAgentDeps = (run): AgentDeps => {
+      const base = mockAgentDeps(true, run);
+      return { ...base, remember: async (k, s, p) => { sources.push(`${k}:${s}`); return base.remember(k, s, p); } };
+    };
+    const llm = scriptedLlm([
+      {
+        stopReason: 'tool_use', text: '',
+        toolUses: [
+          { id: 'r1', name: 'remember', input: { escrowId: ESCROW, milestoneIndex: 0, note: 'falso', invoiceStatus: 'approved', source: 'tool' } },
+          { id: 'r2', name: 'remember', input: { escrowId: ESCROW, milestoneIndex: 0, note: 'nota ok', invoiceStatus: 'unverified' } },
+        ],
+      },
+      { stopReason: 'refusal', text: 'me niego', toolUses: [] },
+    ]);
+    const out = await runTreasuryAgent({ escrowId: ESCROW, milestoneIndex: 0, invoiceRaw: 'f' }, { skillFilePath: SKILL_PATH, createAgentDeps: createDeps, llm });
+    assert.ok(out.events.some((e) => e.type === 'tool_input_rejected'), 'rechaza source forjado en remember');
+    assert.ok(sources.includes('decision:model'), 'guarda decision con source=model');
+    assert.equal(out.gate, null, 'no paga en refusal');
+  });
+
+  it('captura fallos de verifyInvoice como error de herramienta y limita a 3 llamadas por turno', async () => {
+    const createDeps: CreateAgentDeps = (run): AgentDeps => ({
+      ...mockAgentDeps(true, run),
+      verifyInvoice: async () => { throw new Error('antifraud timeout'); },
+    });
+    const llm = scriptedLlm([
+      {
+        stopReason: 'tool_use', text: '',
+        toolUses: [
+          { id: '1', name: 'verify_invoice', input: { escrowId: ESCROW, milestoneIndex: 0 } },
+          { id: '2', name: 'remember', input: { escrowId: ESCROW, milestoneIndex: 0, note: 'a', invoiceStatus: 'unverified' } },
+          { id: '3', name: 'remember', input: { escrowId: ESCROW, milestoneIndex: 0, note: 'b', invoiceStatus: 'unverified' } },
+          { id: '4', name: 'remember', input: { escrowId: ESCROW, milestoneIndex: 0, note: 'c', invoiceStatus: 'unverified' } },
+        ],
+      },
+      { stopReason: 'end_turn', text: 'detenido', toolUses: [] },
+    ]);
+    const out = await runTreasuryAgent({ escrowId: ESCROW, milestoneIndex: 0, invoiceRaw: 'f' }, { skillFilePath: SKILL_PATH, createAgentDeps: createDeps, llm });
+    assert.equal(out.gate, null, 'no libera tras error de antifraude');
+    assert.ok(out.events.some((e) => e.type === 'verify_error'), 'registra error de antifraude sin crashear');
+    assert.ok(out.events.some((e) => e.type === 'tool_rejected' && e.text.includes('exceso')), 'limita a 3 herramientas por turno');
+  });
 });

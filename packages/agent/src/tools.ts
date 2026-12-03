@@ -51,7 +51,7 @@ export function validateRememberInput(raw: unknown, run: MilestoneRef): { ok: tr
   if (raw['escrowId'] !== run.escrowId || raw['milestoneIndex'] !== run.milestoneIndex) return { ok: false, detail: 'hito distinto al pedido' };
   const note = raw['note'];
   const status = raw['invoiceStatus'];
-  if (typeof note !== 'string' || note.trim() === '') return { ok: false, detail: 'note debe ser texto no vacío' };
+  if (typeof note !== 'string' || note.trim() === '' || note.length > 2000) return { ok: false, detail: 'note debe ser texto de 1 a 2000 caracteres' };
   if (status !== 'approved' && status !== 'rejected' && status !== 'unverified') return { ok: false, detail: 'invoiceStatus inválido' };
   return { ok: true, value: { note, invoiceStatus: status } };
 }

@@ -4,6 +4,7 @@ import { runTreasuryAgent, type AgentRunnerDeps } from '@code-witness/agent';
 import type { ApiError } from '@code-witness/contracts';
 
 const CONTRACT_ID = /^C[A-Z2-7]{55}$/;
+const MAX_INVOICE_BYTES = 65_536;
 
 class AgentInputError extends Error {
   constructor(readonly code: string, message: string) { super(message); }
@@ -21,7 +22,9 @@ function parseRunBody(body: unknown): { escrowId: string; milestoneIndex: number
     throw new AgentInputError('INVALID_REQUEST', 'milestoneIndex inválido');
   }
   const invoiceRaw = rec['invoiceRaw'];
-  if (typeof invoiceRaw !== 'string' || invoiceRaw.trim() === '') throw new AgentInputError('INVALID_REQUEST', 'invoiceRaw es obligatorio');
+  if (typeof invoiceRaw !== 'string' || invoiceRaw.trim() === '' || Buffer.byteLength(invoiceRaw, 'utf8') > MAX_INVOICE_BYTES) {
+    throw new AgentInputError('INVALID_REQUEST', 'invoiceRaw es obligatorio y menor a 64 KiB');
+  }
   return { escrowId, milestoneIndex, invoiceRaw };
 }
 

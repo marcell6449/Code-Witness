@@ -3,6 +3,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { createTw, createTwOps } from '@code-witness/tw';
 import { Keypair } from '@stellar/stellar-sdk';
+import { parseDemoScale } from './lib/deploy-plan.ts';
 import { createLogger } from './lib/log.ts';
 import { signChecked } from './lib/sign-guard.ts';
 import { submitSupplierInvoice, SupplierError } from './lib/supplier-flow.ts';
@@ -22,7 +23,8 @@ function flag(name: string): string | undefined {
 }
 
 function defaultInvoice(escrowId: string, milestoneIndex: number, supplier: string): string {
-  const amount = process.env['DEMO_SCALE'] === 'final' ? (milestoneIndex === 2 ? '4.0000000' : '3.0000000') : (milestoneIndex === 2 ? '0.4000000' : '0.3000000');
+  const scale = parseDemoScale(process.env['DEMO_SCALE']);
+  const amount = scale === 'final' ? (milestoneIndex === 2 ? '4.0000000' : '3.0000000') : (milestoneIndex === 2 ? '0.4000000' : '0.3000000');
   return JSON.stringify({ escrowId, milestoneIndex, supplier, amount, risk_score: 10, description: `Factura limpia hito ${milestoneIndex + 1}` });
 }
 
@@ -37,6 +39,7 @@ async function postRegisterNonce(apiUrl: string, escrowId: string, milestoneInde
 
 async function main(): Promise<void> {
   const log = createLogger('supplier');
+  const apiUrl = required('API_URL');
   const escrowId = flag('--escrow') ?? required('ESCROW_CONTRACT_ID');
   const milestoneIndex = Number(flag('--milestone') ?? '0');
   const supplierKey = Keypair.fromSecret(required('SUPPLIER_SECRET_KEY'));
@@ -50,7 +53,7 @@ async function main(): Promise<void> {
       const built = await ops.buildChangeStatus(id, supplierKey.publicKey(), [{ index: idx, newStatus: 'completed', newEvidence: evidence }]);
       return tw.submit(signChecked(built.unsignedXdr, supplierKey, id));
     },
-    registerNonce: (id, idx) => postRegisterNonce(required('API_URL'), id, idx),
+    registerNonce: (id, idx) => postRegisterNonce(apiUrl, id, idx),
   });
   log('info', 'SUPPLIER_DONE', { escrowId, milestoneIndex, ...out });
 }

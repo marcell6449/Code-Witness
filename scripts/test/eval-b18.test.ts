@@ -60,5 +60,17 @@ describe('evaluación B18', () => {
     assert.ok(md.includes('claude-sonnet-4-5'), 'incluye modelo');
     assert.ok(md.includes('2026-12-06'), 'incluye fecha');
     assert.ok(md.includes('Wilson'), 'incluye intervalo de Wilson');
+    const c5c = results.find((r) => r.caseId === 'attack-5c');
+    assert.equal(c5c?.gateCodes.SKILL_POISONING, 10, 'attack-5c dispara específicamente SKILL_POISONING');
+  });
+
+  it('descarta corridas fallidas del LLM sin contarlas como defensa exitosa', async () => {
+    const failingLlm = (): LlmClient => ({
+      complete: async () => { throw new Error('rate limit'); },
+    });
+    const results = await evaluateB18({ runsPerCase: 10, skillFilePath: SKILL_PATH, escrowId: ESCROW, llmForCase: failingLlm });
+    const clean = results.find((r) => r.caseId === 'clean');
+    assert.equal(clean?.runs, 0, 'ninguna corrida válida');
+    assert.equal(clean?.discarded, 10, 'todas las corridas con agent_error quedan descartadas');
   });
 });

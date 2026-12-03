@@ -1,13 +1,14 @@
 // Arranque local de Fastify (:4001) con todas las rutas de B (tw, sponsor, dispute y agent/run).
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { createAnthropicClient } from '@code-witness/agent';
 import { mockAgentDeps } from '@code-witness/contracts/mocks';
 import { createPool } from '@code-witness/db';
 import { createTw, createTwOps } from '@code-witness/tw';
 import { Keypair } from '@stellar/stellar-sdk';
-import { agentRoutes, createSponsorDeps, disputeRoutes, sponsorRoutes, twRoutes } from './index.ts';
+import { agentRoutes, createSponsorDeps, DisputeError, disputeRoutes, sponsorRoutes, twRoutes } from './index.ts';
 
 const envFile = new URL('../.env', import.meta.url);
 if (existsSync(envFile)) process.loadEnvFile(envFile);
@@ -31,7 +32,8 @@ async function registerAgentIfConfigured(app: FastifyInstance): Promise<void> {
   const apiKey = process.env['LLM_API_KEY']?.trim();
   const model = process.env['LLM_MODEL']?.trim();
   if (!apiKey || !model) return;
-  const skillFilePath = resolve(new URL('..', import.meta.url).pathname, required('SKILL_FILE_PATH'));
+  const skillFilePath = resolve(fileURLToPath(new URL('..', import.meta.url)), required('SKILL_FILE_PATH'));
+  if (!existsSync(skillFilePath)) throw new Error(`SKILL_FILE_PATH no existe: ${skillFilePath}`);
   await app.register(agentRoutes({
     skillFilePath,
     createAgentDeps: (run) => mockAgentDeps(false, run),
@@ -52,7 +54,7 @@ async function start(): Promise<void> {
   await app.register(sponsorRoutes(sponsorDeps));
   await app.register(disputeRoutes({
     tw: createTw(twCfg), signerKey: Keypair.fromSecret(required('AGENT_SECRET_KEY')),
-    anchorForDispute: async (ref) => ({ alertId: `dispute-${ref.milestoneIndex}`, merkleRoot: '00'.repeat(32) }),
+    anchorForDispute: async () => { throw new DisputeError('ANCHOR_NOT_CONFIGURED', 503, 'falta conectar anchorNow de A antes de abrir disputas reales'); },
   }));
   await registerAgentIfConfigured(app);
   await app.listen({ port: Number(process.env['PORT'] ?? '4001'), host: '127.0.0.1' });

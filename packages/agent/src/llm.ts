@@ -48,6 +48,7 @@ export function createAnthropicClient(config: { apiKey: string; model: string })
           max_tokens: request.maxTokens,
           system: request.system,
           tools: [...AGENT_TOOLS],
+          tool_choice: { type: 'auto', disable_parallel_tool_use: true },
           messages: request.messages.map(toAnthropicMessage),
         },
         { signal },

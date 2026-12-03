@@ -21,16 +21,22 @@ export interface SupplierDeps {
 
 export interface SupplierResult { txHash: string; nonce: string; invoiceHash: string }
 
+const CONTRACT_ID = /^C[A-Z2-7]{55}$/;
+const HEX64 = /^[0-9a-f]{64}$/i;
+
 export const sha256Hex = (content: string): string => createHash('sha256').update(content, 'utf8').digest('hex');
 
 export async function submitSupplierInvoice(input: SupplierInput, deps: SupplierDeps): Promise<SupplierResult> {
-  if (!input.invoiceRaw) throw new SupplierError('INVALID_INPUT', 'la factura no puede estar vacía');
+  if (!CONTRACT_ID.test(input.escrowId)) throw new SupplierError('INVALID_INPUT', 'escrowId inválido');
+  if (!Number.isSafeInteger(input.milestoneIndex) || input.milestoneIndex < 0) throw new SupplierError('INVALID_INPUT', 'milestoneIndex inválido');
+  if (!input.invoiceRaw.trim()) throw new SupplierError('INVALID_INPUT', 'la factura no puede estar vacía');
   const invoiceHash = sha256Hex(input.invoiceRaw);
   const status = await deps.buildAndSignChangeStatus(input.escrowId, input.milestoneIndex, invoiceHash);
   if (status.status !== 'SUCCESS') {
     throw new SupplierError('TW_STATUS_NOT_CONFIRMED', `change-milestone-status devolvió ${status.status} (${status.hash})`);
   }
   const registered = await deps.registerNonce(input.escrowId, input.milestoneIndex);
+  if (!HEX64.test(registered.nonce)) throw new SupplierError('NONCE_REGISTER_FAILED', 'nonce devuelto inválido');
   if (registered.invoiceHash !== invoiceHash) {
     throw new SupplierError('HASH_MISMATCH', 'el hash leído por apps/api no coincide con el enviado');
   }
