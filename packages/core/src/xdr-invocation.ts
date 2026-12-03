@@ -11,7 +11,7 @@ const FUNCTIONS = { fund: 'fund_escrow', approve: 'approve_milestones' } as cons
 
 const addresses = (values: string[]): xdr.ScVal => scVec(values.map(scAddress));
 
-const rolesValue = (roles: EscrowRoles): xdr.ScVal => scStruct({
+export const rolesValue = (roles: EscrowRoles): xdr.ScVal => scStruct({
   admin: scAddress(roles.admin),
   approvers: addresses(roles.approvers),
   dispute_resolvers: addresses(roles.disputeResolvers),
@@ -40,7 +40,7 @@ const milestoneValue = (milestone: EscrowMilestoneTerms): xdr.ScVal => scStruct(
   status: scString(milestone.status),
 });
 
-const escrowValue = (escrow: EscrowTerms): xdr.ScVal => scStruct({
+export const escrowValue = (escrow: EscrowTerms): xdr.ScVal => scStruct({
   description: scString(escrow.description),
   engagement_id: scString(escrow.engagementId),
   milestones: scVec(escrow.milestones.map(milestoneValue)),

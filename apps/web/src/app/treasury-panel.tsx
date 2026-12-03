@@ -61,14 +61,16 @@ function SummaryView({ summary }: { summary: AccountSummary }) {
 
 function useAccountSummary(config: WebConfig, address: string) {
   const [summary, setSummary] = useState<AccountSummary | null>(null);
-  const refresh = useCallback(async () => {
-    setSummary(await fetchAccountSummary({ fetch: window.fetch.bind(window), horizonUrl: config.horizonUrl }, address, config.usdc));
+  const refresh = useCallback(async (): Promise<AccountSummary> => {
+    const fresh = await fetchAccountSummary({ fetch: window.fetch.bind(window), horizonUrl: config.horizonUrl }, address, config.usdc);
+    setSummary(fresh);
+    return fresh;
   }, [config, address]);
   return { summary, refresh };
 }
 
-function WalletActions({ wallet, config, summary, onDone }: {
-  wallet: StellarWallet; config: WebConfig; summary: AccountSummary | null; onDone: () => Promise<void>;
+function WalletActions({ wallet, config, loadSummary, onDone }: {
+  wallet: StellarWallet; config: WebConfig; loadSummary: () => Promise<AccountSummary>; onDone: () => Promise<void>;
 }) {
   const { busy, error, run } = useAction();
   const [txHash, setTxHash] = useState<string | null>(null);
@@ -82,7 +84,7 @@ function WalletActions({ wallet, config, summary, onDone }: {
         <button onClick={trustline} disabled={busy !== null || wallet.status !== 'ready'}>2. Trustline USDC</button>
         <button onClick={refresh} disabled={busy !== null}>Actualizar desde Horizon</button>
       </div>
-      <SignMessageCard wallet={wallet} summary={summary} run={run} busy={busy !== null} />
+      <SignMessageCard wallet={wallet} loadSummary={loadSummary} run={run} busy={busy !== null} />
       {busy && <p>{busy}…</p>}
       {txHash && <p className="ok">Trustline confirmada: <TxLink hash={txHash} /></p>}
       {error && <p className="error" role="alert">{error}</p>}
@@ -108,7 +110,7 @@ function StellarWalletCard({ wallet, config }: { wallet: StellarWallet; config: 
       </dl>
       {wallet.status === 'needs-device-approval'
         ? <p className="error" role="alert">Este dispositivo aún no está aprobado para operar la wallet. Apruébalo desde Cavos antes de seguir.</p>
-        : <WalletActions wallet={wallet} config={config} summary={summary} onDone={onDone} />}
+        : <WalletActions wallet={wallet} config={config} loadSummary={refresh} onDone={onDone} />}
       {loadError && <p className="error" role="alert">{loadError}</p>}
       {summary && <SummaryView summary={summary} />}
       <div className="row"><button onClick={logout}>Salir</button></div>

@@ -2,14 +2,16 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { prefixedMessageBytes } from '@cavos/kit';
 import { Keypair } from '@stellar/stellar-sdk';
-import { FIXTURE_MESSAGE, SignFixtureError, buildSignFixture, type SignFixtureInput } from '../src/lib/sign-fixture.ts';
+import type { AccountSummary } from '../src/lib/horizon.ts';
+import { FIXTURE_MESSAGE, SignFixtureError, buildSignFixture, horizonSnapshot, type SignFixtureInput } from '../src/lib/sign-fixture.ts';
 
 const NOW = new Date('2026-12-03T15:00:00.000Z');
 const utf8 = (text: string): Uint8Array => new TextEncoder().encode(text);
 
 function signedInput(message = FIXTURE_MESSAGE, signer = Keypair.random()): SignFixtureInput {
   const signature = new Uint8Array(signer.sign(Buffer.from(prefixedMessageBytes(utf8(message)))));
-  return { message, account: signer.publicKey(), signature: { signature, publicKey: signer.publicKey(), curve: 'ed25519' }, horizon: null, now: NOW };
+  const horizon = { signers: [{ key: signer.publicKey(), weight: 1 }], thresholds: { low: 0, med: 0, high: 0 } };
+  return { message, account: signer.publicKey(), signature: { signature, publicKey: signer.publicKey(), curve: 'ed25519' }, horizon, now: NOW };
 }
 
 function expectCode(input: SignFixtureInput, code: string): void {
@@ -62,9 +64,32 @@ describe('buildSignFixture', () => {
     expectCode({ ...input, signature: { ...input.signature, publicKey: 'GNOVALIDA' } }, 'BAD_PUBLIC_KEY');
   });
 
-  it('copia signers y thresholds de Horizon cuando la cuenta existe', () => {
+  it('copia signers y thresholds de Horizon en el fixture', () => {
     const input = signedInput();
-    const horizon = { signers: [{ key: input.signature.publicKey, weight: 1 }], thresholds: { low: 0, med: 0, high: 0 } };
-    assert.deepEqual(buildSignFixture({ ...input, horizon }).horizon, horizon, 'estado de la cuenta al firmar');
+    assert.deepEqual(buildSignFixture(input).horizon, input.horizon, 'estado de la cuenta al firmar');
+  });
+
+  it('rechaza una llave de control que no es signer de la cuenta', () => {
+    const input = signedInput();
+    expectCode({ ...input, horizon: { ...input.horizon, signers: [{ key: Keypair.random().publicKey(), weight: 1 }] } }, 'CONTROL_NOT_SIGNER');
+  });
+
+  it('rechaza una llave de control con peso 0', () => {
+    const input = signedInput();
+    expectCode({ ...input, horizon: { ...input.horizon, signers: [{ key: input.signature.publicKey, weight: 0 }] } }, 'CONTROL_NOT_SIGNER');
+  });
+});
+
+describe('horizonSnapshot', () => {
+  it('toma signers y thresholds de una cuenta existente', () => {
+    const summary: AccountSummary = {
+      exists: true, xlm: '0.0000000', usdc: null, numSponsored: 1,
+      signers: [{ key: `G${'A'.repeat(55)}`, weight: 1 }], thresholds: { low: 0, med: 0, high: 0 },
+    };
+    assert.deepEqual(horizonSnapshot(summary), { signers: summary.signers, thresholds: summary.thresholds }, 'copia exacta');
+  });
+
+  it('rechaza una cuenta que aún no existe en la red', () => {
+    assert.throws(() => horizonSnapshot({ exists: false }), (e: unknown) => e instanceof SignFixtureError && e.code === 'ACCOUNT_NOT_FOUND', 'sin cuenta no hay signer');
   });
 });

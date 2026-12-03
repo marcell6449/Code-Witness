@@ -281,8 +281,8 @@ Estado: `pendiente`, `solo doc`, `parcial (tx)`, `probado (tx)`. Actualizar solo
 | E5 | Cavos como approver y fondeador; `signers` y `thresholds` | pendiente |
 | E6 | Verificación en servidor de `signMessage` | solo doc |
 | E7 | `invokeContract` o XDR externo patrocinado | pendiente |
-| E8 | Nombres de funciones, memo, `maxTime` y footprint del XDR de TW (§8) | parcial (tx): sin memo, `maxTime` ≈ 300 s, auth de cuenta origen, `fee − resourceFee` = 100; falta revisar eventos y footprint completo |
-| E9 | Simulación y lectura del escrow desde el navegador sin API key (V7, V8) | pendiente |
+| E8 | Nombres de funciones, memo, `maxTime` y footprint del XDR de TW (§8) | probado (tx): sin memo, `maxTime` ≈ 300 s, auth de cuenta origen, `fee − resourceFee` = 100. Escritura: `fund` → trustline de tesorería, `Balance[escrow]` del SAC y `FundedAmount`; `approve` → solo `Escrow`. Eventos: `fund` → `transfer` del SAC + `tw_fund`; `approve` → `tw_ms_approve` |
+| E9 | Simulación y lectura del escrow desde el navegador sin API key (V7, V8) | parcial (tx): `get_escrow` simulado en el RPC público de testnet sin API key; falta simular un XDR fresco de `fund`/`approve` (los grabados ya fallan por estado) |
 
 Preguntar al organizador: postulación y evaluación de premios extra, encaje en el track, suficiencia de testnet, plantilla del Scope of Work, entregables y repo público, idioma, contactos técnicos.
 

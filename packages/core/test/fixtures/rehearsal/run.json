@@ -1,0 +1,56 @@
+{
+  "scale": "rehearsal",
+  "engagementId": "ensayo-1796252155435",
+  "recordedAt": "2026-12-02T22:55:55.435Z",
+  "contractId": "CDQNKDVHEEL5PWHYEUJTT7JNNDPDMWVTXPANNAKBZHNE7OC7ZLR3JB5W",
+  "steps": [
+    {
+      "step": "deploy",
+      "hash": "23894dd19bd255c8e1ccf7dadad34e625a54a40ccee1c3ec32027bf9a78f9716",
+      "status": "SUCCESS",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/23894dd19bd255c8e1ccf7dadad34e625a54a40ccee1c3ec32027bf9a78f9716"
+    },
+    {
+      "step": "fund",
+      "hash": "96db6970b2f8701ec8e676798aedf0a1b51fcde1a08acace8d5172c5573f5f94",
+      "status": "SUCCESS",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/96db6970b2f8701ec8e676798aedf0a1b51fcde1a08acace8d5172c5573f5f94"
+    },
+    {
+      "step": "change-milestone-status",
+      "hash": "3694d6d599bbd2a8b46b9557cdd68685de5e757ff17aa74a0e6637c839793401",
+      "status": "SUCCESS",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/3694d6d599bbd2a8b46b9557cdd68685de5e757ff17aa74a0e6637c839793401"
+    },
+    {
+      "step": "approve-and-release-1",
+      "hash": "57afb8ba57c59da490aca707f782cba3abf82ef232523c06d73ab724cab3ef50",
+      "status": "SUCCESS",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/57afb8ba57c59da490aca707f782cba3abf82ef232523c06d73ab724cab3ef50"
+    },
+    {
+      "step": "dispute-milestones",
+      "hash": "09b39b9492f67006a0df650395f336f0ed15766c7c4411b0b96ef7552dfa76c8",
+      "status": "SUCCESS",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/09b39b9492f67006a0df650395f336f0ed15766c7c4411b0b96ef7552dfa76c8"
+    },
+    {
+      "step": "resolve-dispute",
+      "hash": "9c85d354deabec38a87b28cad4ec18804eb8d0dd89cbb6bc1c38ec808c718c9d",
+      "status": "SUCCESS",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/9c85d354deabec38a87b28cad4ec18804eb8d0dd89cbb6bc1c38ec808c718c9d"
+    },
+    {
+      "step": "approve-milestones-3",
+      "hash": "17b16ac4b21c6ddd9d2c4be3a8032c690b40009fd0ab34f336ba7417dda00223",
+      "status": "SUCCESS",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/17b16ac4b21c6ddd9d2c4be3a8032c690b40009fd0ab34f336ba7417dda00223"
+    },
+    {
+      "step": "approve-and-release-3",
+      "hash": "513ceae9e526bb42799bef8799aca4237f24c815c761a800f862c63b1adc58f6",
+      "status": "SUCCESS",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/513ceae9e526bb42799bef8799aca4237f24c815c761a800f862c63b1adc58f6"
+    }
+  ]
+}

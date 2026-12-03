@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { Keypair } from '@stellar/stellar-sdk';
+import { Keypair, xdr } from '@stellar/stellar-sdk';
 import { checkTransaction, type FundExpected, type XdrExpected } from '../src/index.ts';
-import { at, approveExpected, chainFor, fundExpected, readFixture } from './fixtures.ts';
+import { at, approveExpected, chainFor, fundExpected, hostOperation, readFixture, rewriteTx } from './fixtures.ts';
 
 const checkInvocation = (xdr: string, expected: XdrExpected) => checkTransaction(xdr, expected, chainFor(expected.action === 'fund' ? 'fund.xdr' : 'approve.xdr'));
 
@@ -39,7 +39,19 @@ const FUND_MUTATIONS: Mutation[] = [
   ['estado del hito', /milestones\[0\]\.status/, (e) => { at(e.escrow.milestones, 0).status = 'completed'; }],
   ['evidencia', /milestones\[0\]\.evidence/, (e) => { at(e.escrow.milestones, 0).evidence = 'ab'; }],
   ['hito liberado', /milestones\[0\]\.released/, (e) => { at(e.escrow.milestones, 0).released = true; }],
+  ['hito añadido', /milestones \(longitud\)/, (e) => { e.escrow.milestones.push(structuredClone(at(e.escrow.milestones, 0))); }],
+  ['descripción del hito', /milestones\[0\]\.description/, (e) => { at(e.escrow.milestones, 0).description = 'otro'; }],
+  ['approvalCount', /milestones\[2\]\.approvals\.approval_count/, (e) => { at(e.escrow.milestones, 2).approvals.approvalCount = 1; }],
+  ['approvedBy', /milestones\[2\]\.approvals\.approved_by/, (e, o) => { at(e.escrow.milestones, 2).approvals.approvedBy.push(o); }],
+  ['disputa abierta', /milestones\[1\]\.dispute\.is_disputed/, (e) => { at(e.escrow.milestones, 1).dispute.isDisputed = true; }],
+  ['motivo de disputa', /milestones\[1\]\.dispute\.reason/, (e) => { at(e.escrow.milestones, 1).dispute.reason = 'otro'; }],
+  ['disputa resuelta', /milestones\[1\]\.dispute\.resolved/, (e) => { at(e.escrow.milestones, 1).dispute.resolved = true; }],
+  ['trustline y SAC fijados', /trustline\.address/, (e) => { e.escrow.trustlineContract = e.contractId; e.usdcSac = e.contractId; }],
 ];
+
+/** Copia del XDR con la invocación de contrato alterada. */
+const rewriteCall = (envelope: string, change: (call: xdr.InvokeContractArgs) => void): string =>
+  rewriteTx(envelope, (tx) => change(hostOperation(tx).hostFunction().invokeContract()));
 
 describe('V4 y V5 sobre XDR reales de Trustless Work', () => {
   it('acepta fund tal como lo construyó Trustless Work', () => {
@@ -86,6 +98,30 @@ describe('V4 y V5 sobre XDR reales de Trustless Work', () => {
 
   it('rechaza fund presentado como approve', () => {
     rejects(FUND, { ...approveExpected(), treasury: fundExpected().treasury }, 'V2', /secuencia/);
+  });
+
+  it('rechaza otra función del contrato fijado', () => {
+    rejects(rewriteCall(FUND, (call) => call.functionName('release_funds')), fundExpected(), 'V4', /función no permitida: release_funds/);
+  });
+
+  it('rechaza un campo desconocido dentro del escrow', () => {
+    const envelope = rewriteCall(FUND, (call) => {
+      const extra = new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol('extra'), val: xdr.ScVal.scvBool(true) });
+      at(call.args(), 1).map()?.push(extra);
+    });
+    rejects(envelope, fundExpected(), 'V5', /escrow \(número de claves\)/);
+  });
+
+  it('rechaza un argumento adicional', () => {
+    rejects(rewriteCall(FUND, (call) => call.args([...call.args(), xdr.ScVal.scvVoid()])), fundExpected(), 'V5', /se esperaban 3 argumentos y llegaron 4/);
+  });
+
+  it('rechaza approve de otro contrato', () => {
+    rejects(APPROVE, { ...approveExpected(), contractId: fundExpected().usdcSac }, 'V4', /contrato/);
+  });
+
+  it('rechaza approve si la tesorería esperada es otra', () => {
+    rejects(APPROVE, { ...approveExpected(), treasury: Keypair.random().publicKey() }, 'V2', /origen/);
   });
 
   it('rechaza un sobre que no se puede decodificar', () => {
