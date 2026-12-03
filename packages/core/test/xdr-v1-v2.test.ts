@@ -3,18 +3,15 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { Keypair, Networks, TransactionBuilder, xdr } from '@stellar/stellar-sdk';
 import { checkTransaction, createXdrGuard, type ChainState, type XdrCheck, type XdrExpected } from '../src/index.ts';
-import { at, approveExpected, chainFor, fundExpected, plainTransaction, readFixture, recorded, WITHIN_LIFETIME_SECONDS } from './fixtures.ts';
+import {
+  at, approveExpected, chainFor, fundExpected, hostOperation, plainTransaction, readFixture, recorded, rewriteTx as rewrite,
+  WITHIN_LIFETIME_SECONDS,
+} from './fixtures.ts';
 
 const FUND = readFixture('fund.xdr');
 const APPROVE = readFixture('approve.xdr');
 const FUND_CHAIN = chainFor('fund.xdr');
 const MAX_TIME = Number(plainTransaction(FUND).timeBounds?.maxTime);
-
-function rewrite(envelope: string, change: (tx: xdr.Transaction) => void): string {
-  const parsed = xdr.TransactionEnvelope.fromXDR(envelope, 'base64');
-  change(parsed.v1().tx());
-  return parsed.toXDR('base64');
-}
 
 function rejected(check: XdrCheck, layer: string, detail: RegExp): void {
   assert.ok(!check.ok, 'debía rechazarse');
@@ -117,6 +114,10 @@ describe('V2 cabecera', () => {
     rejected(fund(withFees(100, 275_550)), 'V2', /inclusión/);
   });
 
+  it('rechaza una transacción sin sorobanData', () => {
+    rejected(fund(rewrite(FUND, (tx) => tx.ext(new xdr.TransactionExt(0)))), 'V2', /sorobanData/);
+  });
+
   it('acepta los topes exactos', () => {
     assert.ok(fund(withFees(2_010_000, 2_000_000)).ok, 'bordes incluidos');
   });
@@ -125,6 +126,11 @@ describe('V2 cabecera', () => {
 describe('V3 operación', () => {
   it('rechaza una segunda operación', () => {
     rejected(fund(rewrite(FUND, (tx) => tx.operations([at(tx.operations(), 0), at(tx.operations(), 0)]))), 'V3', /una sola operación/);
+  });
+
+  it('rechaza una función de host que no es invokeContract (subida de wasm)', () => {
+    const upload = xdr.HostFunction.hostFunctionTypeUploadContractWasm(Buffer.alloc(32));
+    rejected(fund(rewrite(FUND, (tx) => hostOperation(tx).hostFunction(upload))), 'V3', /no es invokeContract/);
   });
 
   it('rechaza una operación con otro origen', () => {
