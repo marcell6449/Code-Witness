@@ -8,7 +8,7 @@ import { SIGN_DOMAINS, type ReceiptKind, type SkillPolicyConfig } from './types.
 export type SkillPolicyErrorCode = 'NO_FRONT_MATTER' | 'INVALID_YAML' | 'UNKNOWN_FIELD' | 'INVALID_FIELD' | 'INVALID_MESSAGE' | 'WRONG_DOMAIN';
 
 export class SkillPolicyError extends Error {
-  constructor(readonly code: SkillPolicyErrorCode, detail: string) {
+  constructor(readonly code: SkillPolicyErrorCode, readonly detail: string) {
     super(`${code}: ${detail}`);
     this.name = 'SkillPolicyError';
   }
