@@ -27,7 +27,9 @@ function milestone(raw: unknown): EscrowMilestoneTerms {
   };
 }
 
-function terms(raw: Native): EscrowTerms {
+/** Estructura nativa del escrow (snake_case de Soroban) → EscrowTerms. */
+export function termsFromNative(value: unknown): EscrowTerms {
+  const raw = record(value);
   const roles = record(raw['roles']);
   return {
     engagementId: String(raw['engagement_id']), title: String(raw['title']), description: String(raw['description']),
@@ -48,7 +50,7 @@ export function deployedTerms(): EscrowTerms {
   if (call?.type !== 'invokeHostFunction') throw new Error('deploy.xdr no es invokeHostFunction');
   const args: xdr.ScVal[] = call.func.invokeContract().args();
   const init = scValToNative(at(args, 4)) as unknown;
-  return terms(record(Array.isArray(init) ? init[0] : init));
+  return termsFromNative(Array.isArray(init) ? init[0] : init);
 }
 
 /** Tesorería de ensayo: el approver que no es release signer (el agente). */
