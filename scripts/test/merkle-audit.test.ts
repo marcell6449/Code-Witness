@@ -38,13 +38,19 @@ describe('rootFromProof (independiente de core)', () => {
 describe('auditLeaf', () => {
   const { root, proof } = proofFor(5, 3);
   const ANCHOR = 'GANCHOR';
+  const WITNESS_URL = 'http://api/api/witness/C';
+  const PROOF_URL = 'http://api/api/witness/C/proof/9';
+  const TX_URL = 'http://hz/transactions/abc';
+  /** Responde solo a las URL exactas que debe pedir el auditor; cualquier otra, 404. */
   function fake(memoHex: string, successful = true, source = ANCHOR): typeof fetch {
+    const bodies = new Map<string, unknown>([
+      [TX_URL, { successful, memo_type: 'hash', memo: Buffer.from(memoHex, 'hex').toString('base64'), source_account: source }],
+      [PROOF_URL, { ...proof, root, txHash: 'abc' }],
+      [WITNESS_URL, { memories: [{ global_seq: '9', entry_hash: rowHash(3) }], receipts: [] }],
+    ]);
     return async (input) => {
-      const url = String(input);
-      const body = url.includes('/transactions/') ? { successful, memo_type: 'hash', memo: Buffer.from(memoHex, 'hex').toString('base64'), source_account: source }
-        : url.includes('/proof/') ? { ...proof, root, txHash: 'abc' }
-          : { memories: [{ global_seq: '9', entry_hash: rowHash(3) }], receipts: [] };
-      return new Response(JSON.stringify(body), { status: 200 });
+      const body = bodies.get(String(input));
+      return body === undefined ? new Response('{}', { status: 404 }) : new Response(JSON.stringify(body), { status: 200 });
     };
   }
   const target = { apiUrl: 'http://api', horizonUrl: 'http://hz', escrowId: 'C', globalSeq: 9, anchorPubkey: ANCHOR };
