@@ -1,0 +1,23 @@
+{
+  "message": "Code Witness: aprobación ñ",
+  "messageUtf8Base64": "Q29kZSBXaXRuZXNzOiBhcHJvYmFjacOzbiDDsQ==",
+  "prefixedMessageBase64": "Q2F2b3MgU2lnbmVkIE1lc3NhZ2U6CjI4CkNvZGUgV2l0bmVzczogYXByb2JhY2nDs24gw7E=",
+  "account": "GBIADH2CW7JX4JKEVMDTBA76UMBWSPEIAACGJ2ITFDA3UPWDPHTRHFRT",
+  "publicKey": "GBIADH2CW7JX4JKEVMDTBA76UMBWSPEIAACGJ2ITFDA3UPWDPHTRHFRT",
+  "signatureBase64": "0VkF2sfrvYpZtR4NI6kwOG5g+zs9QIbLPHyBEd2MAEyouUHkO4WOxEriQaIW0cCKEmKIkZvXEDcnyNPvIW6nCA==",
+  "curve": "ed25519",
+  "horizon": {
+    "signers": [
+      {
+        "key": "GBIADH2CW7JX4JKEVMDTBA76UMBWSPEIAACGJ2ITFDA3UPWDPHTRHFRT",
+        "weight": 1
+      }
+    ],
+    "thresholds": {
+      "low": 0,
+      "med": 0,
+      "high": 0
+    }
+  },
+  "createdAt": "2026-12-03T14:49:35.235Z"
+}
