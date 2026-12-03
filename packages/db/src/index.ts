@@ -23,3 +23,4 @@ export { createAnchorStore, memoryHash, readBatchLeaves, receiptHash } from './a
 export { findNonce, insertNonce, insertReceipt, invoiceUsedElsewhere, type StoredNonce } from './receipts.ts';
 export * from './gate-store.ts';
 export * from './witness.ts';
+export * from './reservation.ts';

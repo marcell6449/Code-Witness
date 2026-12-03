@@ -14,6 +14,9 @@ importers:
       '@code-witness/core':
         specifier: workspace:*
         version: link:packages/core
+      '@code-witness/db':
+        specifier: workspace:*
+        version: link:packages/db
       '@code-witness/tw':
         specifier: workspace:*
         version: link:packages/tw

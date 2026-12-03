@@ -21,6 +21,7 @@
   "dependencies": {
     "@code-witness/contracts": "workspace:*",
     "@code-witness/core": "workspace:*",
+    "@code-witness/db": "workspace:*",
     "@code-witness/tw": "workspace:*",
     "@stellar/stellar-sdk": "^16.4.1"
   },

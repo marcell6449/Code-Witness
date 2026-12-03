@@ -5,7 +5,7 @@ import { after, before, describe, it } from 'node:test';
 import { Keypair, StrKey } from '@stellar/stellar-sdk';
 import { receiptPayload, signAntifraudReceipt, type MilestoneRef } from '@code-witness/core';
 import type pg from 'pg';
-import { consumeReservation, createPool, insertAudit, insertNonce, insertReceipt, latestReceipts, releaseReservation, reserve } from '../src/index.ts';
+import { blockedReservation, consumeReservation, createPool, recordAction, updateAction, insertAudit, insertNonce, insertReceipt, latestReceipts, releaseReservation, reserve } from '../src/index.ts';
 
 const url = process.env.TEST_DATABASE_URL;
 
@@ -62,5 +62,17 @@ describe('compuerta en PostgreSQL', { skip: url === undefined ? 'sin TEST_DATABA
     const id = await insertAudit(pool, 'release', { ref: target, entryIds: [1, 2], ok: false, failures: [{ rule: 'MISSING_RECEIPT', detail: 'x' }] });
     const { rows } = await pool.query<{ failures: unknown; entry_ids: number[] }>('SELECT failures, entry_ids FROM audit_logs WHERE id = $1', [id]);
     assert.deepEqual(rows[0], { failures: [{ rule: 'MISSING_RECEIPT', detail: 'x' }], entry_ids: [1, 2] });
+  });
+  it('blockedReservation: acción incierta con sus recibos reservados; nada tras resolverla', async () => {
+    const target = ref();
+    const ids = await seed(pool, target, ['approved']);
+    assert.equal(await blockedReservation(pool, target), null, 'sin acción');
+    await reserve(pool, ids, target);
+    const actionId = await recordAction(pool, target, 'approve-and-release', 'ab'.repeat(32), 'xdr');
+    await updateAction(pool, actionId, 'uncertain');
+    assert.deepEqual(await blockedReservation(pool, target), { actionId, txHash: 'ab'.repeat(32), signedXdr: 'xdr', status: 'uncertain', receiptIds: ids });
+    await consumeReservation(pool, ids, target);
+    await updateAction(pool, actionId, 'success');
+    assert.equal(await blockedReservation(pool, target), null, 'resuelta');
   });
 });
