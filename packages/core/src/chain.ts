@@ -30,6 +30,9 @@ export function validSignature(pubkey: string, message: Uint8Array, signature: U
   }
 }
 
+/** receipt_hash = SHA256(salt32 || canonical_payload || signature) (§10). */
+export const receiptHashOf = (salt: Uint8Array, canonical: Uint8Array, signature: Uint8Array): Uint8Array => sha256(salt, canonical, signature);
+
 export interface StreamHead { lastSeq: number; lastHash: Uint8Array }
 
 export interface StreamCheck {

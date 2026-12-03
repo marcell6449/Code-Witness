@@ -11,3 +11,6 @@ export { checkReleaseIntent, type IntentCheck } from './intent.ts';
 export * from './memory-source.ts';
 export * from './chain.ts';
 export * from './memory-writer.ts';
+export * from './merkle.ts';
+export * from './anchor.ts';
+export * from './anchor-stellar.ts';

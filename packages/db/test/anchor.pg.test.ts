@@ -1,0 +1,40 @@
+// Lotes de anclaje contra PostgreSQL real. Sin TEST_DATABASE_URL se omite. La cadena es simulada:
+// el anclaje real en testnet se hace con una cuenta ANCHOR propia de esa BD (CLAUDE.md §9).
+import assert from 'node:assert/strict';
+import { randomBytes } from 'node:crypto';
+import { after, before, describe, it } from 'node:test';
+import { Keypair, StrKey } from '@stellar/stellar-sdk';
+import { checkBatch, createMemoryWriter, leafHash, proofOf, verifyProof } from '@code-witness/core';
+import type pg from 'pg';
+import { createAnchorStore, createMemoryStore, createPool, readBatchLeaves } from '../src/index.ts';
+
+const url = process.env.TEST_DATABASE_URL;
+
+describe('lotes de anclaje en PostgreSQL', { skip: url === undefined ? 'sin TEST_DATABASE_URL' : false }, () => {
+  let pool: pg.Pool;
+  before(() => { pool = createPool(url ?? ''); });
+  after(() => pool.end());
+
+  it('crea el lote con las filas sin batch_id, las marca y el lote se recalcula', async () => {
+    const writer = createMemoryWriter({ store: createMemoryStore(pool), signer: Keypair.random(), randomBytes: (size) => new Uint8Array(randomBytes(size)) });
+    const ref = { escrowId: StrKey.encodeContract(randomBytes(32)), milestoneIndex: 0 };
+    const written = await writer.remember(ref, 'evidence', 'invoice', { invoice: 'x' });
+    const store = createAnchorStore(pool);
+    while ((await store.pendingBatch()) !== null) {
+      const pending = await store.pendingBatch();
+      if (pending) await store.confirm(pending.id, 0);
+    }
+    const batch = await store.createBatch();
+    assert.ok(batch !== null, 'hay filas por anclar');
+    const leaves = await readBatchLeaves(pool, batch.id);
+    assert.deepEqual(checkBatch(batch, leaves), [], 'el lote se recalcula desde las filas');
+    const mine = leaves.find((leaf) => leaf.globalSeq === written.globalSeq);
+    assert.ok(mine !== undefined, 'la memoria quedó en el lote');
+    const proof = proofOf(mine.leafIndex, leaves.map((leaf) => leaf.leafHash));
+    assert.ok(mine.rowHash && verifyProof(leafHash(mine.rowHash), proof, batch.merkleRoot), 'prueba de inclusión');
+    const { rows } = await pool.query<{ batch_id: number }>('SELECT batch_id FROM memory_entries WHERE id = $1', [written.entryId]);
+    assert.equal(rows[0]?.batch_id, batch.id, 'fila marcada');
+    assert.equal(await store.createBatch(), null, 'no quedan filas sin lote');
+    await store.confirm(batch.id, 0);
+  });
+});
