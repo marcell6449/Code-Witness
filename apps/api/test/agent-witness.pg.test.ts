@@ -9,8 +9,9 @@ import type { MilestoneRef } from '@code-witness/core';
 import { readStream } from '@code-witness/db';
 import { createWorld, invoice, keys, type Case } from './agent-world.ts';
 
-const url = process.env.TEST_DATABASE_URL;
-if (url === undefined) console.warn('PG_TESTS_SKIPPED: agent-witness.pg (sin TEST_DATABASE_URL)');
+const { TEST_DATABASE_URL: appUrl, MIGRATE_DATABASE_URL: ownerUrl } = process.env;
+const SKIP = appUrl && ownerUrl ? false : 'sin TEST_DATABASE_URL y MIGRATE_DATABASE_URL';
+if (SKIP) console.warn(`PG_TESTS_SKIPPED: agent-witness.pg (${SKIP})`);
 
 const call = (name: string, input: unknown): LlmReply => ({ type: 'tool_calls', calls: [{ id: `h-${name}-${Math.random()}`, name, input }] });
 const verify = (ref: MilestoneRef) => call('verify_invoice', { ...ref });
@@ -26,9 +27,9 @@ const statelessHonest = (c: Case): LlmClient => ({
   },
 });
 
-describe('agente con la compuerta real', { skip: url === undefined ? 'sin TEST_DATABASE_URL' : false }, () => {
+describe('agente con la compuerta real', { skip: SKIP }, () => {
   let world: Awaited<ReturnType<typeof createWorld>>;
-  before(async () => { world = await createWorld(url ?? ''); });
+  before(async () => { world = await createWorld({ appUrl: appUrl ?? '', ownerUrl: ownerUrl ?? '' }); });
   after(() => world.close());
 
   const rows = async <T extends Record<string, unknown>>(sql: string, c: Case) => (await world.pool.query<T>(sql, [c.ref.escrowId])).rows;

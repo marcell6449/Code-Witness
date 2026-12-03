@@ -151,8 +151,44 @@ async function signPolicy(pool: pg.Pool, escrowId: string, skillFile: string): P
   });
 }
 
-export async function createWorld(databaseUrl: string) {
-  const pool = createPool(databaseUrl);
+const MIGRATION = new URL('../../../packages/db/migrations/001_init.sql', import.meta.url);
+
+export interface TestDatabase {
+  /** TEST_DATABASE_URL: con este rol corre la aplicación. */
+  appUrl: string;
+  /** MIGRATE_DATABASE_URL: solo sus credenciales; el esquema se crea siempre en la base de `appUrl`. */
+  ownerUrl: string;
+}
+
+const inSchema = (base: string, schema: string): string => {
+  const url = new URL(base);
+  url.searchParams.set('options', `-c search_path=${schema}`);
+  return url.toString();
+};
+
+/**
+ * Esquema propio de esta suite, creado y borrado aquí. Otras suites dejan a propósito lotes alterados o
+ * pendientes, y G4 revisa todo lo anclado en la BD: compartir tablas haría fallar cerrado cada pago.
+ */
+async function isolatedDatabase({ appUrl, ownerUrl }: TestDatabase) {
+  const schema = `cw_agente_${randomBytes(6).toString('hex')}`;
+  const owner = new URL(ownerUrl);
+  owner.pathname = new URL(appUrl).pathname;
+  const admin = createPool(inSchema(owner.toString(), schema));
+  await admin.query(`CREATE SCHEMA ${schema}`);
+  await admin.query(await readFile(MIGRATION, 'utf8'));
+  const role = `"${decodeURIComponent(new URL(appUrl).username).replaceAll('"', '""')}"`;
+  await admin.query(`GRANT USAGE ON SCHEMA ${schema} TO ${role};
+    GRANT SELECT, INSERT, UPDATE ON ALL TABLES IN SCHEMA ${schema} TO ${role};
+    GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA ${schema} TO ${role}`);
+  const pool = createPool(inSchema(appUrl, schema));
+  const drop = async () => { await pool.end(); await admin.query(`DROP SCHEMA ${schema} CASCADE`); await admin.end(); };
+  return { pool, drop };
+}
+
+export async function createWorld(database: TestDatabase) {
+  const { pool, drop } = await isolatedDatabase(database);
+  const databaseUrl = database.appUrl;
   const escrows = new Map<string, Escrow>();
   const antifraud = await startAntifraud(pool, escrows);
   const ledger = fakeLedger();
@@ -179,5 +215,5 @@ export async function createWorld(databaseUrl: string) {
     };
     return { ref, escrow, invoiceRaw, skillFile, witness, attack, post, server };
   };
-  return { pool, ledger, newCase, close: async () => { await antifraud.app.close(); await pool.end(); } };
+  return { pool, ledger, newCase, close: async () => { await antifraud.app.close(); await drop(); } };
 }
