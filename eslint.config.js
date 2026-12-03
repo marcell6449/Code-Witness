@@ -5,7 +5,7 @@ import tseslint from 'typescript-eslint';
 const MAX_FUNCTION_LINES = 30;
 
 export default tseslint.config(
-  { ignores: ['**/node_modules/**', 'docs-cache/**', '.claude/**', '**/.next/**'] },
+  { ignores: ['**/node_modules/**', 'docs-cache/**', '.claude/**', '**/.next/**', '**/next-env.d.ts'] },
   js.configs.recommended,
   ...tseslint.configs.strict,
   {

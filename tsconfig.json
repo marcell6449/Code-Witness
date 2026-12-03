@@ -7,5 +7,6 @@
     "apps/*/src",
     "apps/*/test/**/*.ts",
     "scripts/**/*.ts"
-  ]
+  ],
+  "exclude": ["apps/web"]
 }

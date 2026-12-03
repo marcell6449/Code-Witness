@@ -9,14 +9,15 @@
     "dev": "pnpm -r --parallel --stream --filter \"./apps/*\" dev",
     "build": "pnpm -r build",
     "test": "pnpm -r test && pnpm test:scripts",
-    "typecheck": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json && tsc -p apps/web/tsconfig.json --noEmit",
     "lint": "eslint .",
     "db:migrate": "tsx packages/db/migrate.ts",
     "seed:testnet": "tsx scripts/seed.ts",
     "check:env": "tsx scripts/check-env.ts",
     "test:scripts": "node --import tsx --test \"scripts/test/*.test.ts\"",
     "eval:5a": "tsx scripts/eval-5a.ts",
-    "rehearsal": "tsx scripts/rehearsal.ts"
+    "rehearsal": "tsx scripts/rehearsal.ts",
+    "deploy:escrow": "tsx scripts/deploy-escrow.ts"
   },
   "dependencies": {
     "@code-witness/contracts": "workspace:*",

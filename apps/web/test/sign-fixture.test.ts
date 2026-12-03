@@ -1,0 +1,70 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { prefixedMessageBytes } from '@cavos/kit';
+import { Keypair } from '@stellar/stellar-sdk';
+import { FIXTURE_MESSAGE, SignFixtureError, buildSignFixture, type SignFixtureInput } from '../src/lib/sign-fixture.ts';
+
+const NOW = new Date('2026-12-03T15:00:00.000Z');
+const utf8 = (text: string): Uint8Array => new TextEncoder().encode(text);
+
+function signedInput(message = FIXTURE_MESSAGE, signer = Keypair.random()): SignFixtureInput {
+  const signature = new Uint8Array(signer.sign(Buffer.from(prefixedMessageBytes(utf8(message)))));
+  return { message, account: signer.publicKey(), signature: { signature, publicKey: signer.publicKey(), curve: 'ed25519' }, horizon: null, now: NOW };
+}
+
+function expectCode(input: SignFixtureInput, code: string): void {
+  assert.throws(() => buildSignFixture(input), (e: unknown) => e instanceof SignFixtureError && e.code === code, `debe fallar con ${code}`);
+}
+
+describe('buildSignFixture', () => {
+  it('acepta una firma válida y guarda mensaje, llave y firma en base64', () => {
+    const input = signedInput();
+    const fixture = buildSignFixture(input);
+    assert.equal(fixture.message, FIXTURE_MESSAGE, 'mensaje original');
+    assert.equal(fixture.publicKey, input.signature.publicKey, 'llave de control');
+    assert.equal(Buffer.from(fixture.signatureBase64, 'base64').length, 64, 'firma ed25519 de 64 bytes');
+    assert.equal(fixture.createdAt, NOW.toISOString(), 'fecha inyectada');
+  });
+
+  it('el mensaje fijo trae tilde y eñe', () => {
+    assert.match(FIXTURE_MESSAGE, /ó/, 'tilde');
+    assert.match(FIXTURE_MESSAGE, /ñ/, 'eñe');
+  });
+
+  it('el prefijo cuenta bytes UTF-8, no caracteres', () => {
+    const fixture = buildSignFixture(signedInput());
+    const prefixed = Buffer.from(fixture.prefixedMessageBase64, 'base64').toString('utf8');
+    assert.equal(prefixed, `Cavos Signed Message:\n${utf8(FIXTURE_MESSAGE).length}\n${FIXTURE_MESSAGE}`, 'longitud en bytes');
+    assert.notEqual(utf8(FIXTURE_MESSAGE).length, FIXTURE_MESSAGE.length, 'el mensaje tiene caracteres multibyte');
+  });
+
+  it('rechaza una firma hecha sobre otro mensaje', () => {
+    expectCode({ ...signedInput('otro mensaje'), message: FIXTURE_MESSAGE }, 'INVALID_SIGNATURE');
+  });
+
+  it('rechaza una firma de una llave distinta a publicKey', () => {
+    const input = signedInput();
+    expectCode({ ...input, signature: { ...input.signature, publicKey: Keypair.random().publicKey() } }, 'INVALID_SIGNATURE');
+  });
+
+  it('rechaza una curva que no es ed25519', () => {
+    const input = signedInput();
+    expectCode({ ...input, signature: { ...input.signature, curve: 'stark' } }, 'UNSUPPORTED_CURVE');
+  });
+
+  it('rechaza una firma que no mide 64 bytes', () => {
+    const input = signedInput();
+    expectCode({ ...input, signature: { ...input.signature, signature: new Uint8Array(63) } }, 'BAD_SIGNATURE_LENGTH');
+  });
+
+  it('rechaza una publicKey que no es cuenta G', () => {
+    const input = signedInput();
+    expectCode({ ...input, signature: { ...input.signature, publicKey: 'GNOVALIDA' } }, 'BAD_PUBLIC_KEY');
+  });
+
+  it('copia signers y thresholds de Horizon cuando la cuenta existe', () => {
+    const input = signedInput();
+    const horizon = { signers: [{ key: input.signature.publicKey, weight: 1 }], thresholds: { low: 0, med: 0, high: 0 } };
+    assert.deepEqual(buildSignFixture({ ...input, horizon }).horizon, horizon, 'estado de la cuenta al firmar');
+  });
+});
