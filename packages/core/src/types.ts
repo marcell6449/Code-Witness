@@ -29,7 +29,9 @@ export interface ExecutionReceipt {
 export interface GateFailure {
   rule: 'INVALID_INTENT' | 'INTENT_MISMATCH' | 'SKILL_POISONING' | 'UNKNOWN_ISSUER' | 'MISSING_RECEIPT' | 'RECEIPT_REJECTED' | 'EXPIRED_RECEIPT' | 'REPLAYED_RECEIPT'
     | 'NONCE_MISMATCH' | 'PARAMETER_MISMATCH' | 'EVIDENCE_MISMATCH' | 'MISSING_ONCHAIN_APPROVAL' | 'MILESTONE_NOT_COMPLETED'
-    | 'MILESTONE_DISPUTED' | 'PAYLOAD_MISMATCH' | 'INVALID_HASH' | 'INVALID_SIG' | 'BROKEN_CHAIN' | 'NOT_ANCHORED' | 'ANCHOR_MISMATCH';
+    | 'MILESTONE_DISPUTED' | 'PAYLOAD_MISMATCH' | 'INVALID_HASH' | 'INVALID_SIG' | 'BROKEN_CHAIN' | 'NOT_ANCHORED' | 'ANCHOR_MISMATCH'
+    // Fail-closed fuera de la tabla de §7: lectura imposible, pago fallido o resultado incierto (hito bloqueado).
+    | 'GATE_UNAVAILABLE' | 'PAYMENT_FAILED' | 'PAYMENT_UNCERTAIN';
   entryId?: number; detail: string;
 }
 export interface GateResult { ok: boolean; failures: GateFailure[]; merkleRootHex?: string; anchorTxHash?: string; auditLogId: number; }

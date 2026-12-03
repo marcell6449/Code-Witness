@@ -16,11 +16,13 @@
     "check:env": "tsx scripts/check-env.ts",
     "test:scripts": "node --import tsx --test \"scripts/test/*.test.ts\"",
     "eval:5a": "tsx scripts/eval-5a.ts",
-    "rehearsal": "tsx scripts/rehearsal.ts"
+    "rehearsal": "tsx scripts/rehearsal.ts",
+    "deploy:escrow": "tsx scripts/deploy-escrow.ts"
   },
   "dependencies": {
     "@code-witness/contracts": "workspace:*",
     "@code-witness/core": "workspace:*",
+    "@code-witness/db": "workspace:*",
     "@code-witness/tw": "workspace:*",
     "@stellar/stellar-sdk": "^16.4.1"
   },

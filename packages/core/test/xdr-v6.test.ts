@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { Address, Keypair, nativeToScVal, xdr } from '@stellar/stellar-sdk';
 import { checkTransaction, type XdrExpected } from '../src/index.ts';
-import { at, approveExpected, chainFor, fundExpected, readFixture, recorded } from './fixtures.ts';
+import { at, approveExpected, chainFor, fundExpected, hostOperation, readFixture, recorded, rewriteTx } from './fixtures.ts';
 
 const checkInvocation = (xdr: string, expected: XdrExpected) => checkTransaction(xdr, expected, chainFor(expected.action === 'fund' ? 'fund.xdr' : 'approve.xdr'));
 
@@ -13,11 +13,10 @@ const APPROVE = readFixture('approve.xdr');
 type Auth = xdr.SorobanAuthorizationEntry;
 
 function rewrite(envelope: string, change: (auth: Auth[], tx: xdr.Transaction) => Auth[]): string {
-  const parsed = xdr.TransactionEnvelope.fromXDR(envelope, 'base64');
-  const tx = parsed.v1().tx();
-  const operation = at(tx.operations(), 0).body().invokeHostFunctionOp();
-  operation.auth(change(operation.auth(), tx));
-  return parsed.toXDR('base64');
+  return rewriteTx(envelope, (tx) => {
+    const operation = hostOperation(tx);
+    operation.auth(change(operation.auth(), tx));
+  });
 }
 
 const transferOf = (auth: Auth[]) => at(at(auth, 0).rootInvocation().subInvocations(), 0);
@@ -106,7 +105,7 @@ describe('V6 autorizaciones', () => {
   });
 
   it('rechaza una sub-invocación en approve', () => {
-    const transfer = transferOf(at(xdr.TransactionEnvelope.fromXDR(FUND, 'base64').v1().tx().operations(), 0).body().invokeHostFunctionOp().auth());
+    const transfer = transferOf(hostOperation(xdr.TransactionEnvelope.fromXDR(FUND, 'base64').v1().tx()).auth());
     const envelope = rewrite(APPROVE, (auth) => {
       at(auth, 0).rootInvocation().subInvocations([transfer]);
       return auth;
