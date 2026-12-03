@@ -17,3 +17,5 @@ export function requireEnv(name: string): string {
 export function createPool(connectionString: string): pg.Pool {
   return new pg.Pool({ connectionString });
 }
+
+export { createMemoryStore, inTransaction, readStream, toMemoryEntry } from './memory.ts';

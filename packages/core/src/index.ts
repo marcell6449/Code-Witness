@@ -9,3 +9,5 @@ export type { SimulationView } from './xdr-simulation.ts';
 export { checkResolveXdr } from './xdr-resolve.ts';
 export { checkReleaseIntent, type IntentCheck } from './intent.ts';
 export * from './memory-source.ts';
+export * from './chain.ts';
+export * from './memory-writer.ts';
