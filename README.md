@@ -10,7 +10,7 @@ Compuerta de pagos verificable para agentes de IA en Stellar (testnet). Trustles
 5. `pnpm typecheck`, `pnpm lint` y `pnpm test`. Las aplicaciones aún son esqueletos: ver `PLAN_DE_EJECUCION.md`.
 
 ## Estado
-Probado en testnet: ciclo completo de un escrow multi-release de Trustless Work (deploy, fondeo, hitos completados, liberación 1/1, disputa y resolución, aprobación 1/2 y liberación 2/2) y un anclaje Merkle con `MEMO_HASH`. Pendiente: firmas con Cavos (login real), patrocinio de comisiones (fee-bump) y la ruta de comisiones de §6.
+Probado en testnet: ciclo completo de un escrow multi-release de Trustless Work (deploy, fondeo, hitos completados, liberación 1/1, disputa y resolución, aprobación 1/2 y liberación 2/2) y un anclaje Merkle con `MEMO_HASH`. Con la cuenta Cavos (3 dic): login con Google, creación con 0 XLM, trustline USDC, `signMessage` verificado en el servidor y fondeo de un escrow con `signXdr`, patrocinado con un fee-bump propio enviado por RPC. Pendiente: co-aprobación del hito 3 y aprobación humana con Cavos, disputa desde la app y la decisión de la ruta de comisiones de §6.
 
 ## Integración con Trustless Work
 Core API **v2** (beta, testnet): `https://beta.api.trustlesswork.com`, header `x-api-key`. Cliente en `packages/tw` (`client.ts`, `escrow-ops.ts`); ciclo de ensayo en `scripts/rehearsal.ts`. Cada `POST` de construcción devuelve un `unsignedXdr` que se firma localmente y se envía con `send-transaction`.
@@ -57,12 +57,14 @@ Fuente: `packages/core/test/fixtures/rehearsal/run.json` (los XDR sin firmar de 
 | `useCavos().login('google')`, `openModal()`, `logout()` | `treasury-panel.tsx` | Login social de la tesorería |
 | `wallet.create()` | `treasury-panel.tsx` | Crear la cuenta G… con 0 XLM |
 | `wallet.addTrustline({ code: "USDC", issuer })` | `treasury-panel.tsx` | Trustline de USDC |
-| `wallet.signMessage(mensaje)` | `sign-message-card.tsx` | Hoy: firma de prueba con verificación local (fixture). Previsto: firmar la política (`SKILL.md`) y la aprobación humana, que `apps/api` verifica con `verifyCavosSignature` |
+| `wallet.signMessage(mensaje)` | `sign-message-card.tsx` | Firma de la política (`SKILL.md`), que `register-skill` verifica con `verifyCavosSignature` (probado el 3 dic); firma de prueba del fixture; aprobación humana (implementada, sin probar con Cavos) |
 | `wallet.status`, `wallet.address` | `treasury-panel.tsx` | Bloquear solo con `needs-device-approval`; enlazar la cuenta en stellar.expert |
 
 Tras `create()`, la web lee `signers` y `thresholds` en Horizon. `signXdr` (fondear y co-aprobar desde el navegador) aún no está integrado.
 
-**Cuenta Cavos de la tesorería:** pendiente (login humano). Pasos para capturar la firma real y anotar la cuenta: `docs/fixture-cavos.md`.
+**Cuenta Cavos de la tesorería (testnet):** [`GBIADH2CW7JX4JKEVMDTBA76UMBWSPEIAACGJ2ITFDA3UPWDPHTRHFRT`](https://stellar.expert/explorer/testnet/account/GBIADH2CW7JX4JKEVMDTBA76UMBWSPEIAACGJ2ITFDA3UPWDPHTRHFRT). Creación [`b7b7c2cf…`](https://stellar.expert/explorer/testnet/tx/b7b7c2cf4fbf44c1643bf4931d7231b5555d9b918dbb844cc750aac8d301039f), trustline USDC [`a5cfaeae…`](https://stellar.expert/explorer/testnet/tx/a5cfaeae75f6d3a19823197aca0d41a0e092b90d8d97b58253913ba956fa9d62).
+
+**Escrow fondeado desde Cavos (3 dic, montos de ensayo):** [`CDXA7Z5LEJRYASP3UQVF2UQMSDJOOFAR345R3PPDJ5KKQQQG4SNV3K3P`](https://stellar.expert/explorer/testnet/contract/CDXA7Z5LEJRYASP3UQVF2UQMSDJOOFAR345R3PPDJ5KKQQQG4SNV3K3P). Deploy [`bb98a46a…`](https://stellar.expert/explorer/testnet/tx/bb98a46ae1830865a9ee5e6ad0b734aaee2c47f26b54b61cbbca2968b45e7ff2); fondeo de 1 USDC con `signXdr` y fee-bump de `SPONSOR` [`4d314641…`](https://stellar.expert/explorer/testnet/tx/4d3146418cd68d851504f82079cd40f9282c72b4c9757b82facf3dc0d5e3db9d) (hash de la transacción interna).
 
 ## Licencia
 Ver `LICENSE`.

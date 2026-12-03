@@ -278,11 +278,11 @@ Estado: `pendiente`, `solo doc`, `parcial (tx)`, `probado (tx)`. Actualizar solo
 | E2 | `update` no cambia roles tras el primer `fund` | parcial (tx): cambio de roles rechazado con `ESCROW_PROPERTIES_MISMATCH`; añadir hitos permitido |
 | E3 | `approve-and-release` acepta un hito con 1 de 2 aprobaciones | probado (tx) |
 | E4 | `resolve-dispute`: comisión descontada | probado (tx): 0,3 % |
-| E5 | Cavos como approver y fondeador; `signers` y `thresholds` | pendiente |
-| E6 | Verificación en servidor de `signMessage` | solo doc |
-| E7 | `invokeContract` o XDR externo patrocinado | pendiente |
+| E5 | Cavos como approver y fondeador; `signers` y `thresholds` | parcial (tx): fondeó un escrow (3 dic); 1 signer de peso 1, thresholds 0; falta aprobar un hito |
+| E6 | Verificación en servidor de `signMessage` | probado (tx): fixture real en `cavos-signature` y `register-skill` aceptó la firma |
+| E7 | `invokeContract` o XDR externo patrocinado | probado (tx) para `fund`: XDR de TW con `signXdr` (credencial de cuenta origen) y fee-bump propio por RPC; `invokeContract` sin probar |
 | E8 | Nombres de funciones, memo, `maxTime` y footprint del XDR de TW (§8) | probado (tx): sin memo, `maxTime` ≈ 300 s, auth de cuenta origen, `fee − resourceFee` = 100. Escritura: `fund` → trustline de tesorería, `Balance[escrow]` del SAC y `FundedAmount`; `approve` → solo `Escrow`. Eventos: `fund` → `transfer` del SAC + `tw_fund`; `approve` → `tw_ms_approve` |
-| E9 | Simulación y lectura del escrow desde el navegador sin API key (V7, V8) | parcial (tx): `get_escrow` simulado en el RPC público de testnet sin API key; falta simular un XDR fresco de `fund`/`approve` (los grabados ya fallan por estado) |
+| E9 | Simulación y lectura del escrow desde el navegador sin API key (V7, V8) | parcial (tx): V1–V8 pasaron en el navegador con un XDR fresco de `fund`; falta `approve` |
 
 Preguntar al organizador: postulación y evaluación de premios extra, encaje en el track, suficiencia de testnet, plantilla del Scope of Work, entregables y repo público, idioma, contactos técnicos.
 
