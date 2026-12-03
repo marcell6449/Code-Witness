@@ -38,6 +38,16 @@ describe('compuerta: casos felices', () => {
   });
 });
 
+describe('compuerta: códigos por regla para la interfaz', () => {
+  it('cada comprobación fallida lleva los códigos que se levantaron en ella, y las demás ninguno', async () => {
+    const w = await world(0);
+    delete w.snapshot.receipts.antifraud;
+    const { checks } = await release(w);
+    assert.deepEqual(checks.find((check) => check.id === 'G1')?.codes, ['MISSING_RECEIPT'], 'G1 explica su rojo');
+    assert.deepEqual(checks.filter((check) => check.id !== 'G1').map((check) => check.codes), [undefined, undefined, undefined, undefined, undefined], 'sin códigos');
+  });
+});
+
 describe('compuerta: veto de quien llama (solo endurece)', () => {
   const veto = { rule: 'GATE_UNAVAILABLE' as const, detail: 'memoria no escrita' };
 

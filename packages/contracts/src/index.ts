@@ -17,6 +17,9 @@ export interface MilestoneView {
 }
 export interface EscrowView { contractId: string; roles: Record<string, string | string[]>; balance: string; milestones: MilestoneView[] }
 
+/** SKILL.md que hay ahora en el disco del servidor: su umbral y si es el que firmó la tesorería. */
+export interface SkillView { highValueThreshold: string; matchesPolicy: boolean }
+
 /** B implementa, A consume. */
 export interface Tw {
   getEscrow(id: string): Promise<EscrowView>;
@@ -26,7 +29,8 @@ export interface Tw {
   submit(signedXdr: string): Promise<{ hash: string; status: 'SUCCESS' | 'FAILED' | 'UNKNOWN' }>;
 }
 
-export type GateCheck = { id: 'G0' | 'G1' | 'G2' | 'G3' | 'G4' | 'G5'; status: 'ok' | 'fail' | 'skipped' };
+/** `codes`: fallos levantados en esa regla (solo con status 'fail'). */
+export type GateCheck = { id: 'G0' | 'G1' | 'G2' | 'G3' | 'G4' | 'G5'; status: 'ok' | 'fail' | 'skipped'; codes?: GateFailure['rule'][] };
 export type RunGate = GateResult & { checks: GateCheck[]; releaseTxHash?: string };
 
 /**
@@ -66,7 +70,8 @@ export interface ApiContract {
   'POST /api/escrows/human-approval': { owner: 'A'; in: { canonical: string; signature: string; controlPubkey: string; signedXdr: string }; out: Submitted & { receiptId: number } };
   'POST /api/agent/run': { owner: 'B'; in: MilestoneRef & { invoiceRaw: string }; out: { events: RunEvent[]; gate: RunGate | null; anchor: RunAnchor; stop?: RunStop } };
   'POST /api/escrows/dispute': { owner: 'B'; in: MilestoneRef; out: { hash: string; reason: string } };
-  'GET /api/witness/:escrowId': { owner: 'A'; in: { escrowId: string }; out: { escrow: EscrowView; policy: unknown; memories: unknown[]; receipts: unknown[]; audits: unknown[]; anchors: unknown[] } };
+  'GET /api/witness/:escrowId': { owner: 'A'; in: { escrowId: string }; out: { escrow: EscrowView; policy: unknown; skill: SkillView | null; memories: unknown[]; receipts: unknown[]; audits: unknown[]; anchors: unknown[] } };
+  'GET /api/demo': { owner: 'A'; in: Record<string, never>; out: { demoMode: boolean } };
   'GET /api/witness/:escrowId/proof/:globalSeq': { owner: 'A'; in: { escrowId: string; globalSeq: number }; out: { leafIndex: number; treeSize: number; siblings: string[]; root: string; txHash: string } };
   'POST /api/attacks/:name': { owner: 'A'; in: MilestoneRef; out: { ok: true } };
 }

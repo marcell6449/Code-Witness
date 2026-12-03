@@ -41,6 +41,7 @@ export function a15Routes(deps: A15Deps): FastifyPluginAsync {
       { schema: { params: { type: 'object', properties: { escrowId: { type: 'string', pattern: CONTRACT }, globalSeq: { type: 'string', pattern: '^[1-9][0-9]{0,15}$' } } } } },
       (request) => proofFor(request.params.escrowId, Number(request.params.globalSeq), deps.witness));
     const attacks = deps.attacks;
+    app.get('/api/demo', async () => ({ demoMode: attacks !== null }));
     if (attacks === null) return;
     app.post<{ Params: { name: string }; Body: { escrowId: string; milestoneIndex: number } }>('/api/attacks/:name',
       { schema: { params: { type: 'object', properties: { name: { type: 'string', enum: [...ATTACKS] } } }, body: milestoneRef } },

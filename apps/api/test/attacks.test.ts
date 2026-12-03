@@ -91,7 +91,7 @@ describe('cada ataque da su código en la compuerta', () => {
 describe('prueba Merkle', () => {
   const leaves = [1, 2, 3, 4, 5].map((n) => Buffer.from(leafHash(Uint8Array.of(n))));
   const source = { escrowId: REF.escrowId, leaves, leafIndex: 3, treeSize: 5, root: Buffer.from(rootOf(leaves.map((l) => new Uint8Array(l)))), txHash: 'tx' };
-  const deps = (found: typeof source | null): WitnessViewDeps => ({ getEscrow: async () => { throw new Error('no'); }, readWitness: async () => { throw new Error('no'); }, readProofSource: async () => found });
+  const deps = (found: typeof source | null): WitnessViewDeps => ({ getEscrow: async () => { throw new Error('no'); }, readWitness: async () => { throw new Error('no'); }, readSkill: async () => { throw new Error('no'); }, readProofSource: async () => found });
 
   it('entrega una prueba que lleva a la raíz anclada', async () => {
     const proof = await proofFor(REF.escrowId, 7, deps(source));

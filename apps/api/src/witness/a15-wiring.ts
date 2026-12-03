@@ -42,7 +42,10 @@ export function createA15Deps(s: A15Sources): A15Deps {
       activePolicy: (id) => activePolicy(s.pool, id), milestone: milestoneReader(s.tw), findNonce: (ref) => findNonce(s.pool, ref),
       insertReceipt: (receipt) => insertReceipt(s.pool, receipt), submitApproval: s.submitApproval, now: () => new Date(), randomBytes: random,
     },
-    witness: { getEscrow: (id) => s.tw.getEscrow(id), readWitness: (id) => readWitness(s.pool, id), readProofSource: (seq) => readProofSource(s.pool, seq) },
+    witness: {
+      getEscrow: (id) => s.tw.getEscrow(id), readWitness: (id) => readWitness(s.pool, id), readProofSource: (seq) => readProofSource(s.pool, seq),
+      readSkill: () => readFile(s.skillFilePath, 'utf8'),
+    },
     attacks: !s.demoMode ? null : {
       remember: (ref, kind, source, payload) => memory.remember(ref, kind, source, payload),
       streamHead: async (ref) => (await readStream(s.pool, ref)).head ?? { lastSeq: 0, lastHash: new Uint8Array(32) },

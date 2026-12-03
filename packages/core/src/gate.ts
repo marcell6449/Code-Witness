@@ -7,7 +7,8 @@ import { checkReleaseIntent } from './intent.ts';
 import type { ExecutionReceipt, GateFailure, GateResult, MilestoneRef } from './types.ts';
 
 export type GateId = 'G0' | 'G1' | 'G2' | 'G3' | 'G4' | 'G5';
-export interface GateCheckView { id: GateId; status: 'ok' | 'fail' | 'skipped' }
+/** `codes`: fallos levantados al evaluar esa regla (solo si falló); no cambia la decisión, la explica. */
+export interface GateCheckView { id: GateId; status: 'ok' | 'fail' | 'skipped'; codes?: GateFailure['rule'][] }
 export type GateRun = GateResult & { checks: GateCheckView[]; releaseTxHash?: string };
 
 export type SubmitStatus = 'SUCCESS' | 'FAILED' | 'UNKNOWN';
@@ -57,7 +58,8 @@ class Recorder {
   async phase(id: GateId, work: () => unknown): Promise<void> {
     const before = this.failures.length;
     await work();
-    this.checks.push({ id, status: this.failures.length > before ? 'fail' : 'ok' });
+    const codes = this.failures.slice(before).map((failure) => failure.rule);
+    this.checks.push(codes.length > 0 ? { id, status: 'fail', codes } : { id, status: 'ok' });
   }
 
   skip(...ids: GateId[]): void {
