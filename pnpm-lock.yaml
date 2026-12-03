@@ -45,12 +45,24 @@ importers:
 
   apps/antifraud:
     dependencies:
+      '@code-witness/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
       '@code-witness/core':
         specifier: workspace:*
         version: link:../../packages/core
       '@code-witness/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@code-witness/tw':
+        specifier: workspace:*
+        version: link:../../packages/tw
+      '@stellar/stellar-sdk':
+        specifier: ^16.4.1
+        version: 16.4.1
+      fastify:
+        specifier: ^5.12.8
+        version: 5.12.8
 
   apps/api:
     dependencies:

@@ -14,3 +14,4 @@ export * from './memory-writer.ts';
 export * from './merkle.ts';
 export * from './anchor.ts';
 export * from './anchor-stellar.ts';
+export * from './receipt.ts';

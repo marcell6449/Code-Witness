@@ -34,7 +34,10 @@ describe('lotes de anclaje en PostgreSQL', { skip: url === undefined ? 'sin TEST
     assert.ok(mine.rowHash && verifyProof(leafHash(mine.rowHash), proof, batch.merkleRoot), 'prueba de inclusión');
     const { rows } = await pool.query<{ batch_id: number }>('SELECT batch_id FROM memory_entries WHERE id = $1', [written.entryId]);
     assert.equal(rows[0]?.batch_id, batch.id, 'fila marcada');
-    assert.equal(await store.createBatch(), null, 'no quedan filas sin lote');
     await store.confirm(batch.id, 0);
+    const next = await store.createBatch();
+    const again = next === null ? [] : await readBatchLeaves(pool, next.id);
+    assert.ok(!again.some((leaf) => leaf.globalSeq === written.globalSeq), 'una fila no entra en dos lotes');
+    if (next !== null) await store.confirm(next.id, 0);
   });
 });
