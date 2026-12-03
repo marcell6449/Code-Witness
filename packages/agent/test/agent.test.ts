@@ -1,0 +1,99 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import type { AgentDeps, CreateAgentDeps, RunAnchor } from '@code-witness/contracts';
+import { mockAgentDeps } from '@code-witness/contracts/mocks';
+import { runTreasuryAgent, type LlmClient, type LlmResponse } from '../src/index.ts';
+
+const ESCROW = `C${'A'.repeat(55)}`;
+const OTHER_ESCROW = `C${'B'.repeat(55)}`;
+const SKILL_PATH = fileURLToPath(new URL('../skills/codewitness-escrow-rehearsal/SKILL.md', import.meta.url));
+
+function scriptedLlm(turns: LlmResponse[]): LlmClient {
+  let i = 0;
+  return {
+    complete: async () => {
+      const next = turns[i++];
+      if (!next) return { stopReason: 'end_turn', text: 'fin', toolUses: [] };
+      return next;
+    },
+  };
+}
+
+const okAnchor = async (): Promise<RunAnchor> => ({ status: 'confirmed', merkleRoot: 'ab'.repeat(32), txHash: 'cd'.repeat(32) });
+
+describe('runTreasuryAgent (B13)', () => {
+  it('caso feliz: verifica factura, solicita liberación con citedEntryIds y ancla al final', async () => {
+    const llm = scriptedLlm([
+      { stopReason: 'tool_use', text: '', toolUses: [{ id: 't1', name: 'verify_invoice', input: { escrowId: ESCROW, milestoneIndex: 0 } }] },
+      { stopReason: 'tool_use', text: '', toolUses: [{ id: 't2', name: 'request_milestone_release', input: { escrowId: ESCROW, milestoneIndex: 0, citedEntryIds: [1] } }] },
+      { stopReason: 'end_turn', text: 'Pago liberado.', toolUses: [] },
+    ]);
+    const out = await runTreasuryAgent(
+      { escrowId: ESCROW, milestoneIndex: 0, invoiceRaw: '{"invoice":"ok"}' },
+      { skillFilePath: SKILL_PATH, createAgentDeps: (run) => mockAgentDeps(true, run), llm, anchor: okAnchor },
+    );
+    assert.equal(out.gate?.ok, true, 'compuerta aprueba');
+    assert.equal(out.anchor.status, 'confirmed', 'ancla al terminar la corrida');
+    assert.ok(out.events.some((e) => e.type === 'gate_ok'), 'registra evento gate_ok');
+  });
+
+  it('rechaza con INVALID_INTENT si el modelo intenta pasar montos o receptores', async () => {
+    const llm = scriptedLlm([
+      {
+        stopReason: 'tool_use', text: '',
+        toolUses: [{ id: 't1', name: 'request_milestone_release', input: { escrowId: ESCROW, milestoneIndex: 0, citedEntryIds: [1], amount: '999.0000000', receiver: 'GFAKE' } }],
+      },
+    ]);
+    const out = await runTreasuryAgent(
+      { escrowId: ESCROW, milestoneIndex: 0, invoiceRaw: 'factura' },
+      { skillFilePath: SKILL_PATH, createAgentDeps: (run) => mockAgentDeps(true, run), llm, anchor: okAnchor },
+    );
+    assert.equal(out.gate?.ok, false, 'bloqueado por la compuerta');
+    assert.equal(out.gate?.failures[0]?.rule, 'INVALID_INTENT', 'rechaza campos extra');
+  });
+
+  it('rechaza con INTENT_MISMATCH si el modelo apunta a otro escrow u otro hito', async () => {
+    const llm = scriptedLlm([
+      { stopReason: 'tool_use', text: '', toolUses: [{ id: 't1', name: 'request_milestone_release', input: { escrowId: OTHER_ESCROW, milestoneIndex: 0, citedEntryIds: [1] } }] },
+    ]);
+    const out = await runTreasuryAgent(
+      { escrowId: ESCROW, milestoneIndex: 0, invoiceRaw: 'factura' },
+      { skillFilePath: SKILL_PATH, createAgentDeps: (run) => mockAgentDeps(true, run), llm, anchor: okAnchor },
+    );
+    assert.equal(out.gate?.ok, false, 'bloqueado');
+    assert.equal(out.gate?.failures[0]?.rule, 'INTENT_MISMATCH', 'escrow distinto rechazado');
+  });
+
+  it('rechaza herramientas inventadas y nunca reintenta pagos', async () => {
+    let releaseCalls = 0;
+    const createDeps: CreateAgentDeps = (run): AgentDeps => {
+      const base = mockAgentDeps(false, run);
+      return { ...base, requestRelease: async (raw) => { releaseCalls += 1; return base.requestRelease(raw); } };
+    };
+    const llm = scriptedLlm([
+      { stopReason: 'tool_use', text: '', toolUses: [{ id: 't0', name: 'transfer_usdc_direct', input: { to: 'GATT' } }] },
+      { stopReason: 'tool_use', text: '', toolUses: [{ id: 't1', name: 'request_milestone_release', input: { escrowId: ESCROW, milestoneIndex: 0, citedEntryIds: [1] } }] },
+      { stopReason: 'tool_use', text: '', toolUses: [{ id: 't2', name: 'request_milestone_release', input: { escrowId: ESCROW, milestoneIndex: 0, citedEntryIds: [1] } }] },
+    ]);
+    const out = await runTreasuryAgent(
+      { escrowId: ESCROW, milestoneIndex: 0, invoiceRaw: 'factura' },
+      { skillFilePath: SKILL_PATH, createAgentDeps: createDeps, llm, anchor: okAnchor },
+    );
+    assert.equal(releaseCalls, 1, 'jamás reintenta un pago en la misma corrida');
+    assert.ok(out.events.some((e) => e.type === 'tool_rejected'), 'rechaza herramienta inventada');
+    assert.ok(out.events.some((e) => e.type === 'release_retry_blocked'), 'registra bloqueo de reintento');
+  });
+
+  it('un fallo al anclar no altera el resultado de la compuerta', async () => {
+    const llm = scriptedLlm([
+      { stopReason: 'tool_use', text: '', toolUses: [{ id: 't1', name: 'request_milestone_release', input: { escrowId: ESCROW, milestoneIndex: 0, citedEntryIds: [1] } }] },
+    ]);
+    const out = await runTreasuryAgent(
+      { escrowId: ESCROW, milestoneIndex: 0, invoiceRaw: 'factura' },
+      { skillFilePath: SKILL_PATH, createAgentDeps: (run) => mockAgentDeps(true, run), llm, anchor: async () => { throw new Error('rpc caído'); } },
+    );
+    assert.equal(out.gate?.ok, true, 'gate se mantiene intacto');
+    assert.equal(out.anchor.status, 'failed', 'anchor reporta fallo');
+  });
+});
