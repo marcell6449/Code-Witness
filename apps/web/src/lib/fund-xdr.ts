@@ -66,6 +66,26 @@ export function decodeFundSummary(unsignedXdr: string): FundSummary {
   };
 }
 
+export interface ApproveSummary {
+  action: 'approve'; contractId: string; functionName: string; source: string; milestoneIndexes: number[]; feeStroops: string;
+}
+
+export function decodeApproveSummary(unsignedXdr: string): ApproveSummary {
+  const tx = parseV1Tx(unsignedXdr);
+  const op = contractOp(tx);
+  const invoke = op.func.invokeContract();
+  const rawIdx: unknown = invoke.args()[0] ? scValToNative(invoke.args()[0]) : [];
+  const milestoneIndexes = Array.isArray(rawIdx) ? rawIdx.map((n) => Number(n)) : [];
+  return {
+    action: 'approve',
+    contractId: Address.fromScAddress(invoke.contractAddress()).toString(),
+    functionName: invoke.functionName().toString(),
+    source: tx.source,
+    milestoneIndexes,
+    feeStroops: tx.fee,
+  };
+}
+
 export async function validateFundBeforeSign(
   unsignedXdr: string,
   expected: FundExpected | null,

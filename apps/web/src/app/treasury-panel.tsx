@@ -2,8 +2,9 @@
 // Bloque B2: login con Cavos, create() de la cuenta G (0 XLM, patrocinada) y trustline USDC.
 import { useCavos } from '@cavos/kit/react';
 import { useCallback, useEffect, useState } from 'react';
-import { fundConfigFromBuild, type WebConfig } from '../lib/config.ts';
+import { fundConfigFromBuild, type FundWebConfig, type WebConfig } from '../lib/config.ts';
 import { fetchAccountSummary, stellarExpertUrl, type AccountSummary } from '../lib/horizon.ts';
+import { ApproveAndDisputeCard } from './approve-milestone-card.tsx';
 import { FundEscrowCard } from './fund-escrow-card.tsx';
 import { SignMessageCard } from './sign-message-card.tsx';
 
@@ -88,37 +89,52 @@ function WalletActions({ wallet, config, onDone }: { wallet: StellarWallet; conf
   );
 }
 
-function StellarWalletCard({ wallet, config }: { wallet: StellarWallet; config: WebConfig }) {
-  const { user, logout } = useCavos();
-  const { summary, refresh } = useAccountSummary(config, wallet.address);
-  const [, setTick] = useState(0);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const onDone = useCallback(async () => { setTick((t) => t + 1); await refresh(); }, [refresh]);
-  useEffect(() => { refresh().catch((e: unknown) => setLoadError(`Consultar Horizon: ${errorText(e)}`)); }, [refresh]);
+function WalletHeader({ wallet, label }: { wallet: StellarWallet; label: string }) {
   return (
-    <section className="card">
-      <h2>Tesorería</h2>
+    <>
+      <h2>1. Tesorería (Wallet por Cavos)</h2>
       <dl>
-        <dt>Usuario</dt><dd>{user?.email ?? user?.userId ?? '—'}</dd>
+        <dt>Usuario</dt><dd>{label}</dd>
         <dt>Cuenta Cavos</dt>
         <dd><a className="mono" href={stellarExpertUrl('account', wallet.address)} target="_blank" rel="noreferrer">{wallet.address}</a></dd>
         <dt>Estado</dt><dd>{wallet.status}</dd>
       </dl>
-      {wallet.status === 'needs-device-approval'
-        ? <p className="error" role="alert">Este dispositivo aún no está aprobado para operar la wallet. Apruébalo desde Cavos antes de seguir.</p>
-        : <WalletActions wallet={wallet} config={config} onDone={onDone} />}
-      {loadError && <p className="error" role="alert">{loadError}</p>}
-      {summary && <SummaryView summary={summary} />}
-      <SignMessageCard wallet={wallet} />
-      <FundEscrowCard wallet={wallet} webConfig={config} fundConfig={fundConfigFromBuild()} />
-      <div className="row"><button onClick={logout}>Salir</button></div>
-    </section>
+    </>
   );
 }
 
-export function TreasuryPanel({ config }: { config: WebConfig }) {
+function StellarWalletCard({ wallet, config, fundConfig, onEscrowChange }: {
+  wallet: StellarWallet; config: WebConfig; fundConfig: FundWebConfig; onEscrowChange: () => void;
+}) {
+  const { user, logout } = useCavos();
+  const { summary, refresh } = useAccountSummary(config, wallet.address);
+  const [, setTick] = useState(0);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const onDone = useCallback(async () => { setTick((t) => t + 1); await refresh(); onEscrowChange(); }, [refresh, onEscrowChange]);
+  useEffect(() => { refresh().catch((e: unknown) => setLoadError(`Consultar Horizon: ${errorText(e)}`)); }, [refresh]);
+  return (
+    <div className="stack">
+      <section className="card">
+        <WalletHeader wallet={wallet} label={user?.email ?? user?.userId ?? '—'} />
+        {wallet.status === 'needs-device-approval'
+          ? <p className="error" role="alert">Este dispositivo aún no está aprobado para operar la wallet. Apruébalo desde Cavos antes de seguir.</p>
+          : <WalletActions wallet={wallet} config={config} onDone={onDone} />}
+        {loadError && <p className="error" role="alert">{loadError}</p>}
+        {summary && <SummaryView summary={summary} />}
+        <div className="row"><button onClick={logout}>Salir</button></div>
+      </section>
+      <SignMessageCard wallet={wallet} />
+      <FundEscrowCard wallet={wallet} webConfig={config} fundConfig={fundConfig} />
+      <ApproveAndDisputeCard wallet={wallet} apiUrl={fundConfig.apiUrl} escrowId={fundConfig.escrowContractId} onDone={onEscrowChange} />
+    </div>
+  );
+}
+
+export function TreasuryPanel({ config, fundConfig, onEscrowChange }: {
+  config: WebConfig; fundConfig?: FundWebConfig; onEscrowChange?: () => void;
+}) {
   const { isAuthenticated, wallet } = useCavos();
   if (!isAuthenticated || wallet === null) return <LoginCard />;
   if (wallet.chain !== 'stellar') return <p className="error" role="alert">Wallet Stellar no conectada (cadena {wallet.chain}).</p>;
-  return <StellarWalletCard wallet={wallet} config={config} />;
+  return <StellarWalletCard wallet={wallet} config={config} fundConfig={fundConfig ?? fundConfigFromBuild()} onEscrowChange={onEscrowChange ?? (() => undefined)} />;
 }
