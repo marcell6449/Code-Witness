@@ -1,5 +1,6 @@
 // GET /api/witness/:escrowId leído campo por campo. Solo se muestra: nada de esto autoriza un pago.
 import type { EscrowView, MemorySource, MilestoneView, SkillView } from '@code-witness/contracts';
+import { formatUsdc } from '@code-witness/core/canonical';
 import { flag, integer, list, malformed, object, oneOf, text, textOrNull, type Json } from './shape.ts';
 
 export interface PolicyView { skillId: string; skillPolicyHash: string; treasuryAccount: string; controlPubkey: string; issuedAt: string }
@@ -15,10 +16,19 @@ export interface WitnessView {
 
 const SOURCES = ['invoice', 'tool', 'model', 'human'] as const;
 
+function usdc(value: unknown, path: string): string {
+  const amount = text(value, path);
+  try {
+    return formatUsdc(amount);
+  } catch {
+    return malformed(path);
+  }
+}
+
 function milestone(value: unknown, path: string): MilestoneView {
   const m = object(value, path);
   return {
-    index: integer(m['index'], `${path}.index`), amount: text(m['amount'], `${path}.amount`), receiver: text(m['receiver'], `${path}.receiver`),
+    index: integer(m['index'], `${path}.index`), amount: usdc(m['amount'], `${path}.amount`), receiver: text(m['receiver'], `${path}.receiver`),
     status: text(m['status'], `${path}.status`), evidence: text(m['evidence'], `${path}.evidence`),
     approvalsTarget: integer(m['approvalsTarget'], `${path}.approvalsTarget`), approvedBy: list(m['approvedBy'], `${path}.approvedBy`, text),
     disputed: flag(m['disputed'], `${path}.disputed`), resolved: flag(m['resolved'], `${path}.resolved`), released: flag(m['released'], `${path}.released`),

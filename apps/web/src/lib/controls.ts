@@ -2,6 +2,7 @@
 // operación en curso o ante cualquier duda, deshabilitado. El servidor y la compuerta vuelven a comprobar todo.
 import type { MilestoneView } from '@code-witness/contracts';
 import { COMPLETED, HIGH_VALUE_TARGET } from './milestone-view.ts';
+import type { WitnessView } from './witness.ts';
 
 export interface ButtonState { enabled: boolean; reason: string | null }
 
@@ -18,6 +19,9 @@ function decide(rules: Rule[]): ButtonState {
 const base = (ready: boolean, busy: boolean): Rule[] => [[busy, 'hay otra operación en curso'], [!ready, 'sin datos al día de la API']];
 const closed = (m: MilestoneView): Rule[] => [[m.released, 'el hito ya está pagado'], [m.resolved, 'la disputa del hito ya se resolvió']];
 
+/** Hay firma de la tesorería y el SKILL.md que hay en el servidor es ese mismo. */
+export const policyIsActive = (view: WitnessView | null): boolean => view !== null && view.policy !== null && view.skill?.matchesPolicy === true;
+
 export interface CoApproveInput { ready: boolean; busy: boolean; milestone: MilestoneView | null; treasury: string | null; policyActive: boolean }
 
 export function coApproveButton({ ready, busy, milestone: m, treasury, policyActive }: CoApproveInput): ButtonState {
@@ -25,7 +29,7 @@ export function coApproveButton({ ready, busy, milestone: m, treasury, policyAct
   return decide([
     ...base(ready, busy), ...closed(m),
     [m.approvalsTarget !== HIGH_VALUE_TARGET, 'solo los hitos de alto valor (2 aprobaciones) se co-aprueban'],
-    [treasury === null, 'entra con Cavos para firmar'], [!policyActive, 'no hay política activa: firma SKILL.md'],
+    [treasury === null, 'entra con Cavos para firmar'], [!policyActive, 'no hay política activa que coincida con SKILL.md'],
     [m.disputed, 'el hito está en disputa'], [m.status !== COMPLETED, 'el proveedor aún no completó el hito'],
     [!HEX64.test(m.evidence), 'el hito no tiene evidencia on-chain'],
     [treasury !== null && m.approvedBy.includes(treasury), 'la tesorería ya aprobó'],
@@ -52,7 +56,7 @@ export function fundButton({ ready, busy, wallet, milestones }: FundInput): Butt
 export interface AgentInput { ready: boolean; busy: boolean; milestone: MilestoneView | null; invoiceLoaded: boolean; attack: boolean; demoMode: boolean | null }
 
 export function agentButton({ ready, busy, milestone: m, invoiceLoaded, attack, demoMode }: AgentInput): ButtonState {
-  if (m === null) return { enabled: false, reason: 'el hito no existe en el escrow' };
+  if (m === null) return { enabled: false, reason: ready ? 'el hito no existe en el escrow' : 'sin datos al día de la API' };
   return decide([
     ...base(ready, busy), [attack && demoMode !== true, 'la API no está en DEMO_MODE'], ...closed(m),
     [!invoiceLoaded, `carga la factura del hito ${m.index + 1}`],

@@ -1,10 +1,8 @@
 'use client';
 // Bloques B2 y B4: login con Cavos, create() de la cuenta G (0 XLM, patrocinada), trustline USDC y signMessage.
 import { useCavos } from '@cavos/kit/react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { WebConfigError, type WebConfig } from '../lib/config.ts';
-import { escrowConfigFromBuild, type EscrowConfig } from '../lib/escrow-config.ts';
-import { EscrowActions } from './escrow-actions.tsx';
+import { useCallback, useEffect, useState } from 'react';
+import type { WebConfig } from '../lib/config.ts';
 import { SignMessageCard } from './sign-message-card.tsx';
 import { fetchAccountSummary, stellarExpertUrl, type AccountSummary } from '../lib/horizon.ts';
 
@@ -32,7 +30,7 @@ function LoginCard() {
   const google = () => run('Login con Google', async () => { clearAuthError(); await login('google'); });
   return (
     <section className="card">
-      <h2>Tesorería</h2>
+      <h3>Wallet por Cavos</h3>
       <div className="row">
         <button onClick={google} disabled={isLoading || busy !== null}>Entrar con Google</button>
         <button onClick={openModal} disabled={isLoading}>Otras opciones (correo)</button>
@@ -86,27 +84,12 @@ function WalletActions({ wallet, config, loadSummary, onDone }: {
         <button onClick={trustline} disabled={busy !== null || wallet.status !== 'ready'}>2. Trustline USDC</button>
         <button onClick={refresh} disabled={busy !== null}>Actualizar desde Horizon</button>
       </div>
-      <SignMessageCard wallet={wallet} loadSummary={loadSummary} run={run} busy={busy !== null} />
+      <details><summary>Herramienta: fixture de signMessage</summary><SignMessageCard wallet={wallet} loadSummary={loadSummary} run={run} busy={busy !== null} /></details>
       {busy && <p>{busy}…</p>}
       {txHash && <p className="ok">Trustline confirmada: <TxLink hash={txHash} /></p>}
       {error && <p className="error" role="alert">{error}</p>}
     </>
   );
-}
-
-function loadEscrowConfig(): EscrowConfig | WebConfigError {
-  try {
-    return escrowConfigFromBuild();
-  } catch (error) {
-    if (error instanceof WebConfigError) return error;
-    throw error;
-  }
-}
-
-function EscrowSection({ wallet, config }: { wallet: StellarWallet; config: WebConfig }) {
-  const escrow = useMemo(loadEscrowConfig, []);
-  if (escrow instanceof WebConfigError) return <p className="error" role="alert">Escrow sin configurar. {escrow.message}</p>;
-  return <EscrowActions wallet={wallet} web={config} cfg={escrow} />;
 }
 
 function StellarWalletCard({ wallet, config }: { wallet: StellarWallet; config: WebConfig }) {
@@ -118,7 +101,7 @@ function StellarWalletCard({ wallet, config }: { wallet: StellarWallet; config: 
   useEffect(() => { refresh().catch((e: unknown) => setLoadError(`Consultar Horizon: ${errorText(e)}`)); }, [refresh]);
   return (
     <section className="card">
-      <h2>Tesorería</h2>
+      <h3>Wallet por Cavos</h3>
       <dl>
         <dt>Usuario</dt><dd>{user?.email ?? user?.userId ?? '—'}</dd>
         <dt>Cuenta Cavos</dt>
@@ -127,9 +110,9 @@ function StellarWalletCard({ wallet, config }: { wallet: StellarWallet; config: 
       </dl>
       {wallet.status === 'needs-device-approval'
         ? <p className="error" role="alert">Este dispositivo aún no está aprobado para operar la wallet. Apruébalo desde Cavos antes de seguir.</p>
-        : <><WalletActions wallet={wallet} config={config} loadSummary={refresh} onDone={onDone} /><EscrowSection wallet={wallet} config={config} /></>}
+        : <WalletActions wallet={wallet} config={config} loadSummary={refresh} onDone={onDone} />}
       {loadError && <p className="error" role="alert">{loadError}</p>}
-      {summary && <SummaryView summary={summary} />}
+      {summary && <details><summary>Cuenta en Horizon: saldos y firmantes</summary><SummaryView summary={summary} /></details>}
       <div className="row"><button onClick={logout}>Salir</button></div>
     </section>
   );

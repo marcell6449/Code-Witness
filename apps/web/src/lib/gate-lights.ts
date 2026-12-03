@@ -27,6 +27,8 @@ export const RULE_TEXT: Record<GateFailure['rule'], string> = {
   PAYMENT_UNCERTAIN: 'resultado del pago desconocido: hito bloqueado',
 };
 
+export const ruleText = (code: string): string => Object.entries(RULE_TEXT).find(([rule]) => rule === code)?.[1] ?? '';
+
 const HEX64 = /^[0-9a-f]{64}$/;
 const UNCERTAIN_TITLE = 'Resultado del pago incierto: no reintentar; una persona revisa el hash (scripts/resolve-reservation.ts)';
 

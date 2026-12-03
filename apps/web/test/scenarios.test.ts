@@ -67,7 +67,7 @@ describe('factura del proveedor', () => {
   it('se asigna al hito cuya evidencia on-chain es su SHA-256', async () => {
     const raw = '{"numero":"F-1"}';
     const milestones = [milestone(0), milestone(1, { evidence: await sha256Hex(raw) })];
-    assert.deepEqual(await assignInvoice(raw, milestones), { milestoneIndex: 1, raw }, 'hito 2');
+    assert.deepEqual(await assignInvoice(raw, milestones), { milestoneIndex: 1, hash: await sha256Hex(raw), raw }, 'hito 2');
   });
 
   it('una factura que no coincide con ningún hito se rechaza', async () => {

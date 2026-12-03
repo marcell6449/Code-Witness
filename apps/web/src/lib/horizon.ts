@@ -74,6 +74,9 @@ export async function fetchAccountSummary(deps: HorizonDeps, address: string, us
   return readAccount(await response.json(), address, usdc);
 }
 
+/** Enlace a una transacción de testnet; null si el valor no es un hash (no se enlaza nada dudoso). */
+export const txUrl = (hash: string | null | undefined): string | null => (TX_HASH.test(hash ?? '') ? `${EXPLORER}/tx/${hash}` : null);
+
 export function stellarExpertUrl(kind: 'account' | 'tx', id: string): string {
   const valid = kind === 'account' ? STELLAR_ACCOUNT.test(id) : TX_HASH.test(id);
   if (!valid) throw new HorizonError(`${kind} inválido para el explorador`);
