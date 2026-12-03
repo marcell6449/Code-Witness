@@ -15,3 +15,7 @@ export * from './merkle.ts';
 export * from './anchor.ts';
 export * from './anchor-stellar.ts';
 export * from './receipt.ts';
+export * from './anchor-horizon.ts';
+export * from './gate-checks.ts';
+export * from './gate-anchor.ts';
+export * from './gate.ts';
