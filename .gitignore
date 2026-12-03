@@ -14,3 +14,5 @@ node_modules/
 
 # Respaldo de SKILL.md que crea el ataque skill-poison
 *.bak
+
+scripts/out/

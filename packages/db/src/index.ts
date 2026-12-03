@@ -24,3 +24,4 @@ export { findNonce, insertNonce, insertReceipt, invoiceUsedElsewhere, type Store
 export * from './gate-store.ts';
 export * from './witness.ts';
 export * from './reservation.ts';
+export * from './dispute.ts';

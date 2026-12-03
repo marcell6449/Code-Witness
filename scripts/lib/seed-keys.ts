@@ -26,7 +26,7 @@ export const KEY_SPECS: readonly KeySpec[] = [
   spec('PLATFORM', 'created', true, secret(SCRIPTS, 'PLATFORM_SECRET_KEY'), pub(SCRIPTS, 'PLATFORM_PUBKEY'), pub(WEB, 'NEXT_PUBLIC_PLATFORM_PUBKEY')),
   spec('SUPPLIER', 'created', true, secret(SCRIPTS, 'SUPPLIER_SECRET_KEY'), pub(SCRIPTS, 'SUPPLIER_PUBKEY'), pub(WEB, 'NEXT_PUBLIC_SUPPLIER_PUBKEY')),
   spec('AUDITOR', 'created', false, secret(SCRIPTS, 'AUDITOR_SECRET_KEY'), pub(SCRIPTS, 'AUDITOR_PUBKEY'), pub(WEB, 'NEXT_PUBLIC_AUDITOR_PUBKEY')),
-  spec('ANCHOR', 'created', false, secret(API, 'ANCHOR_SECRET_KEY'), pub(API, 'ANCHOR_PUBKEY')),
+  spec('ANCHOR', 'created', false, secret(API, 'ANCHOR_SECRET_KEY'), pub(API, 'ANCHOR_PUBKEY'), pub(SCRIPTS, 'ANCHOR_PUBKEY')),
   // Solo recibe pagos de 1 stroop: su secreto no se guarda.
   spec('ANCHOR_SINK', 'created', false, pub(API, 'ANCHOR_SINK_PUBKEY')),
   spec('TEST_TREASURY', 'created', true, secret(SCRIPTS, 'TEST_TREASURY_SECRET_KEY'), pub(SCRIPTS, 'TEST_TREASURY_PUBKEY')),
