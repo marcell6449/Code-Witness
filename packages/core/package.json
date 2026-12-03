@@ -4,7 +4,12 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./canonical": "./src/canonical.ts",
+    "./types": "./src/types.ts",
+    "./xdr-guard": "./src/xdr-guard.ts",
+    "./xdr-types": "./src/xdr-types.ts",
+    "./xdr-escrow-terms": "./src/xdr-escrow-terms.ts"
   },
   "dependencies": {
     "@stellar/stellar-sdk": "^16.4.1",

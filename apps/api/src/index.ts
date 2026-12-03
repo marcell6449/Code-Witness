@@ -7,8 +7,11 @@ import { a15Routes } from './witness/a15-routes.ts';
 import { disputeRoutes } from './dispute/routes.ts';
 import { createDisputeDeps } from './dispute/wiring.ts';
 import { createWitness } from './gate/gate-wiring.ts';
-import { createA15Deps, sponsorPending } from './witness/a15-wiring.ts';
-import { createTw } from '@code-witness/tw';
+import { createA15Deps } from './witness/a15-wiring.ts';
+import { createTw, createTwOps } from '@code-witness/tw';
+import { sponsorRoutes } from './sponsor/routes.ts';
+import { createSponsorDeps, loadSponsorConfig, sponsoredApproval } from './sponsor/wiring.ts';
+import { buildRoutes } from './tw/routes.ts';
 import { loadConfig, type ApiConfig } from './config.ts';
 import { createSignerLoader } from './horizon.ts';
 import { buildServer } from './server.ts';
@@ -42,20 +45,25 @@ function nonceDeps(config: ApiConfig): RegisterNonceDeps {
   };
 }
 
-async function main(): Promise<void> {
-  loadEnv(new URL('../.env', import.meta.url));
-  const config = loadConfig(process.env);
-  const a15 = createA15Deps({
-    pool: createPool(config.databaseUrl), tw: createTw({ baseUrl: config.twBaseUrl, apiKey: config.twApiKey }), skillFilePath: config.skillFilePath,
-    gate: loadGateConfig(process.env), demoMode: process.env.DEMO_MODE === 'true', submitApproval: sponsorPending,
-  });
+/** Un solo createWitness: un solo anclador (mutex) para la compuerta, el agente y la disputa. */
+function disputeDeps(config: ApiConfig): ReturnType<typeof createDisputeDeps> {
   const pool = createPool(config.databaseUrl);
   const tw = createTw({ baseUrl: config.twBaseUrl, apiKey: config.twApiKey });
   const gate = loadGateConfig(process.env);
-  // Un solo anclador (mutex) para la compuerta, el agente y la disputa.
   const witness = createWitness(pool, tw, createSignerLoader({ horizonUrl: config.horizonUrl, fetch }), config, gate);
-  const dispute = disputeRoutes(createDisputeDeps({ pool, tw, gate, anchorer: witness.anchorer }));
-  const routes = [witnessRoutes(witnessDeps(config)), nonceRoutes(nonceDeps(config)), a15Routes(a15), dispute];
+  return createDisputeDeps({ pool, tw, gate, anchorer: witness.anchorer });
+}
+
+async function main(): Promise<void> {
+  loadEnv(new URL('../.env', import.meta.url));
+  const config = loadConfig(process.env);
+  const sponsor = createSponsorDeps(createPool(config.databaseUrl), loadSponsorConfig(process.env));
+  const a15 = createA15Deps({
+    pool: createPool(config.databaseUrl), tw: createTw({ baseUrl: config.twBaseUrl, apiKey: config.twApiKey }), skillFilePath: config.skillFilePath,
+    gate: loadGateConfig(process.env), demoMode: process.env.DEMO_MODE === 'true', submitApproval: sponsoredApproval(sponsor),
+  });
+  const routes = [witnessRoutes(witnessDeps(config)), nonceRoutes(nonceDeps(config)), a15Routes(a15), disputeRoutes(disputeDeps(config))];
+  routes.push(sponsorRoutes(sponsor), buildRoutes(createTwOps({ baseUrl: config.twBaseUrl, apiKey: config.twApiKey })));
   const app = await buildServer({ routes, logger: true });
   await app.listen({ host: HOST, port: config.port });
 }

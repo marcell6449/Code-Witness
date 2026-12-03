@@ -1,8 +1,10 @@
 'use client';
 // Bloques B2 y B4: login con Cavos, create() de la cuenta G (0 XLM, patrocinada), trustline USDC y signMessage.
 import { useCavos } from '@cavos/kit/react';
-import { useCallback, useEffect, useState } from 'react';
-import type { WebConfig } from '../lib/config.ts';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { WebConfigError, type WebConfig } from '../lib/config.ts';
+import { escrowConfigFromBuild, type EscrowConfig } from '../lib/escrow-config.ts';
+import { EscrowActions } from './escrow-actions.tsx';
 import { SignMessageCard } from './sign-message-card.tsx';
 import { fetchAccountSummary, stellarExpertUrl, type AccountSummary } from '../lib/horizon.ts';
 
@@ -92,6 +94,21 @@ function WalletActions({ wallet, config, loadSummary, onDone }: {
   );
 }
 
+function loadEscrowConfig(): EscrowConfig | WebConfigError {
+  try {
+    return escrowConfigFromBuild();
+  } catch (error) {
+    if (error instanceof WebConfigError) return error;
+    throw error;
+  }
+}
+
+function EscrowSection({ wallet, config }: { wallet: StellarWallet; config: WebConfig }) {
+  const escrow = useMemo(loadEscrowConfig, []);
+  if (escrow instanceof WebConfigError) return <p className="error" role="alert">Escrow sin configurar. {escrow.message}</p>;
+  return <EscrowActions wallet={wallet} web={config} cfg={escrow} />;
+}
+
 function StellarWalletCard({ wallet, config }: { wallet: StellarWallet; config: WebConfig }) {
   const { user, logout } = useCavos();
   const { summary, refresh } = useAccountSummary(config, wallet.address);
@@ -110,7 +127,7 @@ function StellarWalletCard({ wallet, config }: { wallet: StellarWallet; config: 
       </dl>
       {wallet.status === 'needs-device-approval'
         ? <p className="error" role="alert">Este dispositivo aún no está aprobado para operar la wallet. Apruébalo desde Cavos antes de seguir.</p>
-        : <WalletActions wallet={wallet} config={config} loadSummary={refresh} onDone={onDone} />}
+        : <><WalletActions wallet={wallet} config={config} loadSummary={refresh} onDone={onDone} /><EscrowSection wallet={wallet} config={config} /></>}
       {loadError && <p className="error" role="alert">{loadError}</p>}
       {summary && <SummaryView summary={summary} />}
       <div className="row"><button onClick={logout}>Salir</button></div>

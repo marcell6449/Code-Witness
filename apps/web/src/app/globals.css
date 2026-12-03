@@ -11,3 +11,5 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 .ok { color: #0b6b2b; }
 dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0; }
 dt { color: #555; }
+
+.confirm { border: 2px solid #b45309; padding: 0.75rem; margin: 0.75rem 0; background: #fffbeb; }

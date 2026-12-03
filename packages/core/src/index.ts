@@ -3,6 +3,7 @@ export * from './xdr-types.ts';
 export * from './canonical.ts';
 export * from './skill.ts';
 export * from './cavos-prefix.ts';
+export { EscrowTermsError, decodeEscrowTerms, fundAmount } from './xdr-escrow-terms.ts';
 export { checkSignedEnvelope, checkTransaction, createXdrGuard, type ChainState, type GuardDeps } from './xdr-guard.ts';
 export { createRpcReader, type RpcReader } from './xdr-rpc.ts';
 export type { SimulationView } from './xdr-simulation.ts';
