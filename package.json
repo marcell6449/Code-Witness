@@ -16,6 +16,7 @@
     "check:env": "tsx scripts/check-env.ts",
     "test:scripts": "node --import tsx --test \"scripts/test/*.test.ts\"",
     "eval:5a": "tsx scripts/eval-5a.ts",
+    "eval:5a:resumen": "tsx scripts/eval-5a-resumen.ts",
     "rehearsal": "tsx scripts/rehearsal.ts",
     "deploy:escrow": "tsx scripts/deploy-escrow.ts"
   },

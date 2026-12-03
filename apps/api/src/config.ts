@@ -1,6 +1,7 @@
 // Configuración de apps/api (CLAUDE.md §13). Variables en apps/api/.env.example; error claro si falta una.
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { LlmBaseUrlError, parseBaseUrl } from '@code-witness/agent';
 import { StrKey } from '@stellar/stellar-sdk';
 
 /** SKILL_FILE_PATH es relativo a la carpeta de apps/api. */
@@ -45,7 +46,7 @@ const LLM_KEY = /^\S{1,512}$/;
 const LLM_MODEL = /^[A-Za-z0-9._:/-]{1,128}$/;
 
 /** La clave se pide con `apiKey()`: así no viaja al serializar, inspeccionar ni registrar la configuración. */
-export interface LlmConfig { model: string; apiKey: () => string }
+export interface LlmConfig { model: string; apiKey: () => string; baseUrl?: string }
 
 function matching(env: Env, name: string, pattern: RegExp): string {
   const value = required(env, name);
@@ -53,10 +54,22 @@ function matching(env: Env, name: string, pattern: RegExp): string {
   return value;
 }
 
+/** Opcional: sin ella el agente usa el adaptador anterior, basado en SDK. */
+function llmBaseUrl(env: Env): string | undefined {
+  const value = env['LLM_BASE_URL']?.trim();
+  if (!value) return undefined;
+  try {
+    return parseBaseUrl(value);
+  } catch (error) {
+    if (!(error instanceof LlmBaseUrlError)) throw error;
+    throw new ConfigError('LLM_BASE_URL', error.message);
+  }
+}
+
 /** Variables del modelo (secretos que rellena la persona). Los errores nunca incluyen el valor. */
 export function loadLlmConfig(env: Env): LlmConfig {
   const key = matching(env, 'LLM_API_KEY', LLM_KEY);
-  return { model: matching(env, 'LLM_MODEL', LLM_MODEL), apiKey: () => key };
+  return { model: matching(env, 'LLM_MODEL', LLM_MODEL), apiKey: () => key, baseUrl: llmBaseUrl(env) };
 }
 
 export function loadConfig(env: Env): ApiConfig {

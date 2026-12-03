@@ -34,3 +34,20 @@ describe('loadLlmConfig', () => {
     });
   }
 });
+
+describe('loadLlmConfig y LLM_BASE_URL', () => {
+  for (const value of [undefined, '', '   ']) {
+    it(`LLM_BASE_URL ${JSON.stringify(value)} → sin dirección: adaptador anterior`, () => {
+      assert.equal(loadLlmConfig({ ...ENV, LLM_BASE_URL: value }).baseUrl, undefined, 'opcional');
+    });
+  }
+
+  it('lee y normaliza la dirección', () => {
+    assert.equal(loadLlmConfig({ ...ENV, LLM_BASE_URL: 'http://localhost:11434/v1/' }).baseUrl, 'http://localhost:11434/v1', 'Ollama local');
+  });
+
+  it('una dirección con credenciales → ConfigError sin imprimirla', () => {
+    assert.throws(() => loadLlmConfig({ ...ENV, LLM_BASE_URL: 'https://u:contrasena@ejemplo.com/v1' }),
+      (error: unknown) => error instanceof ConfigError && error.variable === 'LLM_BASE_URL' && !error.message.includes('contrasena'), 'sin el valor');
+  });
+});
