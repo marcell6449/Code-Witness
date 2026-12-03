@@ -8,12 +8,13 @@ import { createMemoryWriter, streamIdOf, verifyStream, type MemoryWriter, type M
 import type pg from 'pg';
 import { createMemoryStore, createPool, readStream } from '../src/index.ts';
 import { createEscrowTracker } from './pg-cleanup.ts';
+import { pgSkip } from './pg-env.ts';
 
 const url = process.env.TEST_DATABASE_URL;
 const escrows = createEscrowTracker(url);
 const CONCURRENT_WRITES = 25;
 
-describe('memoria en PostgreSQL', { skip: url === undefined ? 'sin TEST_DATABASE_URL' : false }, () => {
+describe('memoria en PostgreSQL', { skip: pgSkip('memoria en PostgreSQL', url) }, () => {
   let pool: pg.Pool;
   let writer: MemoryWriter;
   const signer = Keypair.random();

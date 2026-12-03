@@ -7,6 +7,7 @@ import { createMemoryWriter } from '@code-witness/core';
 import type pg from 'pg';
 import { createAnchorStore, createMemoryStore, createPool, insertAudit, insertNonce, recordAction } from '../src/index.ts';
 import { adminUrlFor, createEscrowTracker } from './pg-cleanup.ts';
+import { pgSkip } from './pg-env.ts';
 
 const url = process.env.TEST_DATABASE_URL;
 const MIGRATE = 'postgres://postgres:x@localhost:5432/code_witness';
@@ -31,7 +32,7 @@ const COUNT = `SELECT
   + (SELECT count(*) FROM escrow_actions WHERE escrow_id = $1) + (SELECT count(*) FROM audit_logs WHERE escrow_id = $1)
   + (SELECT count(*) FROM chain_head WHERE split_part(stream_id, ':', 1) = $1) AS rows`;
 
-describe('limpieza en PostgreSQL', { skip: url === undefined ? 'sin TEST_DATABASE_URL' : false }, () => {
+describe('limpieza en PostgreSQL', { skip: pgSkip('limpieza en PostgreSQL', url) }, () => {
   let pool: pg.Pool;
   before(() => { pool = createPool(url ?? ''); });
   after(() => pool.end());

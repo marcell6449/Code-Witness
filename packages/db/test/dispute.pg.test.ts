@@ -9,6 +9,7 @@ import {
   createPool, inTransaction, insertAudit, insertDisputeAudit, insertReceipt, latestBlockedRelease, milestoneAnchoredRoot, openDisputeAction, recordAction, updateAction,
 } from '../src/index.ts';
 import { createEscrowTracker } from './pg-cleanup.ts';
+import { pgSkip } from './pg-env.ts';
 
 const url = process.env.TEST_DATABASE_URL;
 const escrows = createEscrowTracker(url);
@@ -32,7 +33,7 @@ async function insertBatchOf(client: pg.PoolClient, signed: SignedReceipt, root:
   await client.query('UPDATE execution_receipts SET batch_id = $1, leaf_index = 0 WHERE id = $2', [batch?.id, receipt.id]);
 }
 
-describe('disputa en PostgreSQL', { skip: url === undefined ? 'sin TEST_DATABASE_URL' : false }, () => {
+describe('disputa en PostgreSQL', { skip: pgSkip('disputa en PostgreSQL', url) }, () => {
   let pool: pg.Pool;
   before(() => { pool = createPool(url ?? ''); });
   after(async () => { await escrows.cleanup(); await pool.end(); });

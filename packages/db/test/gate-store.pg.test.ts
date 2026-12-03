@@ -7,6 +7,7 @@ import { receiptPayload, signAntifraudReceipt, type MilestoneRef } from '@code-w
 import type pg from 'pg';
 import { blockedReservation, consumeReservation, createPool, recordAction, updateAction, insertAudit, insertNonce, insertReceipt, latestReceipts, releaseReservation, reserve } from '../src/index.ts';
 import { createEscrowTracker } from './pg-cleanup.ts';
+import { pgSkip } from './pg-env.ts';
 
 const url = process.env.TEST_DATABASE_URL;
 const escrows = createEscrowTracker(url);
@@ -22,7 +23,7 @@ async function seed(pool: pg.Pool, ref: MilestoneRef, results: ('approved' | 're
   return ids;
 }
 
-describe('compuerta en PostgreSQL', { skip: url === undefined ? 'sin TEST_DATABASE_URL' : false }, () => {
+describe('compuerta en PostgreSQL', { skip: pgSkip('compuerta en PostgreSQL', url) }, () => {
   let pool: pg.Pool;
   const ref = (): MilestoneRef => ({ escrowId: escrows.next(), milestoneIndex: 0 });
   before(() => { pool = createPool(url ?? ''); });

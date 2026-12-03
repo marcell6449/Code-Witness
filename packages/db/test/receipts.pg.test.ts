@@ -7,11 +7,12 @@ import { receiptPayload, signAntifraudReceipt } from '@code-witness/core';
 import type pg from 'pg';
 import { createPool, findNonce, insertNonce, insertReceipt, invoiceUsedElsewhere } from '../src/index.ts';
 import { createEscrowTracker } from './pg-cleanup.ts';
+import { pgSkip } from './pg-env.ts';
 
 const url = process.env.TEST_DATABASE_URL;
 const escrows = createEscrowTracker(url);
 
-describe('nonces y recibos en PostgreSQL', { skip: url === undefined ? 'sin TEST_DATABASE_URL' : false }, () => {
+describe('nonces y recibos en PostgreSQL', { skip: pgSkip('nonces y recibos en PostgreSQL', url) }, () => {
   let pool: pg.Pool;
   const ref = { escrowId: escrows.next(), milestoneIndex: 1 };
   const invoiceHash = new Uint8Array(randomBytes(32));

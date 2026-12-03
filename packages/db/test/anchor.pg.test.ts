@@ -8,11 +8,12 @@ import { checkBatch, createMemoryWriter, leafHash, proofOf, verifyProof } from '
 import type pg from 'pg';
 import { createAnchorStore, createMemoryStore, createPool, readBatchLeaves } from '../src/index.ts';
 import { createEscrowTracker } from './pg-cleanup.ts';
+import { pgSkip } from './pg-env.ts';
 
 const url = process.env.TEST_DATABASE_URL;
 const escrows = createEscrowTracker(url);
 
-describe('lotes de anclaje en PostgreSQL', { skip: url === undefined ? 'sin TEST_DATABASE_URL' : false }, () => {
+describe('lotes de anclaje en PostgreSQL', { skip: pgSkip('lotes de anclaje en PostgreSQL', url) }, () => {
   let pool: pg.Pool;
   before(() => { pool = createPool(url ?? ''); });
   after(async () => { await escrows.cleanup(); await pool.end(); });

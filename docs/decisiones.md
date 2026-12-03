@@ -34,3 +34,11 @@ Preguntas para los humanos: ¿se acepta disputar un hito sin bloqueo previo (p. 
 ## D3. Factura del proveedor (3 dic)
 
 `scripts/supplier.ts` guarda `invoiceRaw` en `scripts/out/invoice-<escrowId>-m<N>.json` (ignorado por git) y lo imprime. No hay tabla de facturas: `POST /api/agent/run` la recibe en el cuerpo (`invoiceRaw`) y antifraude recalcula su hash contra el nonce.
+
+## D4. Suites PostgreSQL sin `TEST_DATABASE_URL` (3 dic) — **pendiente para los humanos**
+
+Hoy `packages/db` carga su `.env` en el script `test` y, si falta la variable, omite las suites PG imprimiendo `PG_TESTS_SKIPPED` por cada una (`node --test` las cuenta como `skipped 0`).
+
+Propuesta **no aplicada**: que sin la variable las suites **fallen**, salvo `SKIP_PG_TESTS=1`. A favor: una corrida en verde garantiza que PG se probó. En contra: quien no tenga PostgreSQL necesita la variable de escape para `pnpm test`.
+
+Precarga: `test/load-env.ts` en lugar de `--env-file-if-exists`, porque esa opción se añadió en Node 22.9 y el proyecto declara `>=22`; la precedencia es la misma (gana el entorno).
