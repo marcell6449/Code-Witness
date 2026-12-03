@@ -62,3 +62,24 @@ export function webConfigFromBuild(): WebConfig {
     NEXT_PUBLIC_USDC_ISSUER: process.env.NEXT_PUBLIC_USDC_ISSUER,
   });
 }
+
+export interface FundWebConfig {
+  apiUrl: string;
+  escrowContractId: string;
+  defaultAmount: string;
+}
+
+export function readFundConfig(env: WebEnv): FundWebConfig {
+  const apiUrl = (env['NEXT_PUBLIC_API_URL']?.trim() || 'http://localhost:4001').replace(/\/+$/, '');
+  const escrowContractId = env['NEXT_PUBLIC_ESCROW_CONTRACT_ID']?.trim() ?? '';
+  const scale = env['NEXT_PUBLIC_DEMO_SCALE']?.trim();
+  return { apiUrl, escrowContractId, defaultAmount: scale === 'final' ? '10.0000000' : '1.0000000' };
+}
+
+export function fundConfigFromBuild(): FundWebConfig {
+  return readFundConfig({
+    NEXT_PUBLIC_API_URL: process.env.NEXT_PUBLIC_API_URL,
+    NEXT_PUBLIC_ESCROW_CONTRACT_ID: process.env.NEXT_PUBLIC_ESCROW_CONTRACT_ID,
+    NEXT_PUBLIC_DEMO_SCALE: process.env.NEXT_PUBLIC_DEMO_SCALE,
+  });
+}

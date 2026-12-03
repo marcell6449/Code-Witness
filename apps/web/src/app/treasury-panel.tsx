@@ -2,8 +2,10 @@
 // Bloque B2: login con Cavos, create() de la cuenta G (0 XLM, patrocinada) y trustline USDC.
 import { useCavos } from '@cavos/kit/react';
 import { useCallback, useEffect, useState } from 'react';
-import type { WebConfig } from '../lib/config.ts';
+import { fundConfigFromBuild, type WebConfig } from '../lib/config.ts';
 import { fetchAccountSummary, stellarExpertUrl, type AccountSummary } from '../lib/horizon.ts';
+import { FundEscrowCard } from './fund-escrow-card.tsx';
+import { SignMessageCard } from './sign-message-card.tsx';
 
 type AnyWallet = NonNullable<ReturnType<typeof useCavos>['wallet']>;
 type StellarWallet = Extract<AnyWallet, { chain: 'stellar' }>;
@@ -107,6 +109,8 @@ function StellarWalletCard({ wallet, config }: { wallet: StellarWallet; config: 
         : <WalletActions wallet={wallet} config={config} onDone={onDone} />}
       {loadError && <p className="error" role="alert">{loadError}</p>}
       {summary && <SummaryView summary={summary} />}
+      <SignMessageCard wallet={wallet} />
+      <FundEscrowCard wallet={wallet} webConfig={config} fundConfig={fundConfigFromBuild()} />
       <div className="row"><button onClick={logout}>Salir</button></div>
     </section>
   );
