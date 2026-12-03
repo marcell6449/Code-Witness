@@ -7,6 +7,13 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
+    "@code-witness/contracts": "workspace:*",
     "@code-witness/core": "workspace:*"
+  },
+  "scripts": {
+    "test": "node --import tsx --test \"test/*.test.ts\""
+  },
+  "devDependencies": {
+    "@stellar/stellar-sdk": "^16.4.1"
   }
 }

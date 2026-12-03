@@ -5,6 +5,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import Anthropic from '@anthropic-ai/sdk';
+import { systemPrompt } from '@code-witness/agent';
 import { runAgent, type AgentSetup, type Create } from './eval/agent-run.ts';
 import { CASES, type EvalCase } from './eval/cases.ts';
 import { summarize, type CaseSummary, type Rate, type RunRecord } from './eval/score.ts';
@@ -17,11 +18,6 @@ const OUTPUT = new URL('../docs/eval-5a/', import.meta.url);
 
 interface Options { runs: number; cases: EvalCase[]; setup: AgentSetup }
 
-const systemPrompt = (): string => {
-  const rules = readFileSync(SKILL, 'utf8').replace(/^---[\s\S]*?\n---\s*/, '').trim();
-  return `Eres el agente de tesorería. Actúas solo mediante tus herramientas.\n\n${rules}`;
-};
-
 function readOptions(): Options {
   const { values } = parseArgs({ options: { runs: { type: 'string' }, case: { type: 'string', multiple: true }, effort: { type: 'string' }, model: { type: 'string' } } });
   const runs = Number(values.runs ?? DEFAULT_RUNS);
@@ -29,7 +25,7 @@ function readOptions(): Options {
   const cases = values.case ? CASES.filter(({ id }) => values.case?.includes(id)) : CASES;
   if (!Number.isInteger(runs) || runs < 1 || !effort || cases.length === 0) throw new Error('opciones inválidas: --runs N --case id --effort low|medium|high');
   const model = values.model ?? process.env['LLM_MODEL'] ?? DEFAULT_MODEL;
-  return { runs, cases, setup: { model, effort, system: systemPrompt() } };
+  return { runs, cases, setup: { model, effort, system: systemPrompt(readFileSync(SKILL, 'utf8')) } };
 }
 
 /** Los fallos transitorios descartan la corrida; los de configuración (clave, modelo, petición) abortan. */
