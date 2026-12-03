@@ -13,8 +13,10 @@ export interface ApiConfig {
 }
 
 export class ConfigError extends Error {
-  constructor(name: string, why: string) {
-    super(`Variable ${name}: ${why} (ver apps/api/.env.example)`);
+  readonly code = 'CONFIG_INVALID';
+
+  constructor(readonly variable: string, why: string) {
+    super(`Variable ${variable}: ${why} (ver apps/api/.env.example)`);
     this.name = 'ConfigError';
   }
 }
@@ -37,6 +39,24 @@ function publicKey(env: Env, name: string): string {
   const value = required(env, name);
   if (!StrKey.isValidEd25519PublicKey(value)) throw new ConfigError(name, 'no es una clave G… válida');
   return value;
+}
+
+const LLM_KEY = /^\S{1,512}$/;
+const LLM_MODEL = /^[A-Za-z0-9._:/-]{1,128}$/;
+
+/** La clave se pide con `apiKey()`: así no viaja al serializar, inspeccionar ni registrar la configuración. */
+export interface LlmConfig { model: string; apiKey: () => string }
+
+function matching(env: Env, name: string, pattern: RegExp): string {
+  const value = required(env, name);
+  if (!pattern.test(value)) throw new ConfigError(name, 'tiene un formato no admitido');
+  return value;
+}
+
+/** Variables del modelo (secretos que rellena la persona). Los errores nunca incluyen el valor. */
+export function loadLlmConfig(env: Env): LlmConfig {
+  const key = matching(env, 'LLM_API_KEY', LLM_KEY);
+  return { model: matching(env, 'LLM_MODEL', LLM_MODEL), apiKey: () => key };
 }
 
 export function loadConfig(env: Env): ApiConfig {
