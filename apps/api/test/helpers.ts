@@ -7,14 +7,15 @@ import type { NewPolicy, PolicyStore } from '../src/witness/policy-store.ts';
 import type { RegisterSkillDeps, RegisterSkillRequest } from '../src/witness/register-skill.ts';
 
 const AGENT_SKILL = new URL('../../../packages/agent/skills/codewitness-escrow/SKILL.md', import.meta.url);
-const PLACEHOLDER = 'G...ANTIFRAUD_PUBKEY';
+/** El verificador de la prueba es una llave propia, no la ANTIFRAUD_PUBKEY real del archivo. */
+const VERIFIER_LINE = /verifier_pubkey: ".*"/;
 
 export const NOW = new Date('2026-12-03T15:00:00.000Z');
 export const ESCROW_ID = StrKey.encodeContract(Buffer.alloc(32, 7));
 export const antifraud = Keypair.random();
 export const treasury = Keypair.random();
 export const control = Keypair.random();
-export const SKILL = readFileSync(AGENT_SKILL, 'utf8').replace(PLACEHOLDER, antifraud.publicKey());
+export const SKILL = readFileSync(AGENT_SKILL, 'utf8').replace(VERIFIER_LINE, `verifier_pubkey: "${antifraud.publicKey()}"`);
 
 export interface PayloadFields { domain?: string; escrowId?: string; skillPolicyHash?: string; issuedAt?: string; }
 

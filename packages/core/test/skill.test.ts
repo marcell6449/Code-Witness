@@ -55,13 +55,13 @@ describe('parseSkillPolicy', () => {
     }, 'configuración completa');
   });
 
-  it('acepta el SKILL.md del agente cuando tiene una pubkey real', () => {
-    const text = readFileSync(AGENT_SKILL, 'utf8').replace('G...ANTIFRAUD_PUBKEY', VERIFIER);
-    assert.equal(parseSkillPolicy(text).high_value_threshold_usdc, '4.0000000', 'umbral del archivo');
+  it('acepta el SKILL.md del agente tal como está en disco', () => {
+    assert.equal(parseSkillPolicy(readFileSync(AGENT_SKILL, 'utf8')).high_value_threshold_usdc, '4.0000000', 'umbral del archivo');
   });
 
-  it('rechaza el SKILL.md del agente mientras conserva el marcador', () => {
-    expectCode(() => parseSkillPolicy(readFileSync(AGENT_SKILL, 'utf8')), 'INVALID_FIELD', 'pubkey de marcador');
+  it('rechaza el SKILL.md del agente con la pubkey de marcador', () => {
+    const text = readFileSync(AGENT_SKILL, 'utf8').replace(/verifier_pubkey: ".*"/, 'verifier_pubkey: "G...ANTIFRAUD_PUBKEY"');
+    expectCode(() => parseSkillPolicy(text), 'INVALID_FIELD', 'pubkey de marcador');
   });
 
   it('acepta CRLF', () => {
