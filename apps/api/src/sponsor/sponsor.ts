@@ -89,10 +89,22 @@ async function submitAndConfirm(feeBumpXdr: string, innerHash: string, deps: Spo
   }
 }
 
+function assertNonVoidAddressAuth(tx: Transaction): void {
+  const op = tx.operations[0];
+  if (!op || op.type !== 'invokeHostFunction') return;
+  for (const entry of op.auth ?? []) {
+    const cred = entry.credentials();
+    if (cred.switch().name === 'sorobanCredentialsAddress' && cred.address().signature().switch().name === 'scvVoid') {
+      throw new SponsorError('XDR_REJECTED', 'V6: autorización con credencial de dirección sin firma');
+    }
+  }
+}
+
 export async function sponsorAndSubmit(req: SponsorRequest, deps: SponsorDeps): Promise<{ hash: string; status: TxStatus }> {
   const innerTx = parseInnerTransaction(req.signedXdr);
   const expected = await deps.loadExpected(req);
   verifySingleControlSignature(innerTx, expected.controlPubkey);
+  assertNonVoidAddressAuth(innerTx);
   const check = checkTransaction(unsignedEnvelopeXdr(innerTx), expected, await deps.readChain(expected));
   if (!check.ok) throw new SponsorError('XDR_REJECTED', `${check.layer}: ${check.detail}`);
   const base = computeFeeBumpBase(innerTx);

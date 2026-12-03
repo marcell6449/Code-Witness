@@ -7,7 +7,8 @@ import { SponsorError, type SponsorDeps, type SponsorRequest, type TxStatus } fr
 
 const POLL_DELAY_MS = 1_500;
 const POLL_MAX_ATTEMPTS = 20;
-const AUTH_EXPIRY_SLACK_LEDGERS = 1000;
+const RPC_TIMEOUT_MS = 15_000;
+const AUTH_EXPIRY_SLACK_LEDGERS = 100;
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 export interface SqlPool { query<R>(sql: string, params?: unknown[]): Promise<{ rows: R[] }> }
@@ -51,7 +52,7 @@ async function loadExpected(cfg: SponsorEnvConfig, server: rpc.Server, req: Spon
     fetchRawEscrow(cfg.twBaseUrl, cfg.twApiKey, req.escrowId),
     server.getLatestLedger(),
   ]);
-  const escrow = toEscrowTerms(rawEscrow);
+  const escrow = toEscrowTerms(rawEscrow, req.escrowId);
   const base = {
     contractId: req.escrowId, treasury: policy.treasury, controlPubkey: policy.controlPubkey,
     usdcSac: cfg.usdcSacId, escrow, rpcUrl: cfg.rpcUrl, horizonUrl: cfg.horizonUrl,
@@ -82,6 +83,7 @@ async function pollRpc(server: rpc.Server, innerHash: string): Promise<TxStatus>
 
 export function createSponsorDeps(cfg: SponsorEnvConfig): SponsorDeps {
   const server = new rpc.Server(cfg.rpcUrl);
+  server.httpClient.defaults.timeout = RPC_TIMEOUT_MS;
   return {
     sponsorKey: cfg.sponsorKey,
     loadExpected: (req) => loadExpected(cfg, server, req),

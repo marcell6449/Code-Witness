@@ -186,12 +186,26 @@ describe('sponsorAndSubmit (B12 / §8)', () => {
   });
 
   it('toEscrowTerms convierte get-escrow.json real y rechaza respuestas mal formadas', () => {
-    const raw: unknown = JSON.parse(readFileSync(new URL('get-escrow.json', TW_FIXTURES_DIR), 'utf8'));
-    const terms = toEscrowTerms(raw);
+    const raw = JSON.parse(readFileSync(new URL('get-escrow.json', TW_FIXTURES_DIR), 'utf8')) as Record<string, unknown>;
+    const terms = toEscrowTerms(raw, String(raw.contractId));
     assert.equal(terms.engagementId, 'fixture-1', 'engagementId');
     assert.equal(terms.milestones.length, 3, 'tres hitos');
     assert.equal(terms.milestones[2]?.amount, '0.4000000', 'monto formateado');
     assert.throws(() => toEscrowTerms({}), SponsorError, 'objeto incompleto rechazado');
+    assert.throws(() => toEscrowTerms(raw, `C${'Z'.repeat(55)}`), SponsorError, 'contractId distinto rechazado');
+  });
+
+  it('ruta Fastify /api/tx/sponsor-and-submit exige milestoneIndex entero para approve', async () => {
+    const app = Fastify();
+    const { signedXdr, expected, sequence } = signedFund([CONTROL]);
+    await app.register(sponsorRoutes({
+      sponsorKey: SPONSOR, loadExpected: async () => expected,
+      readChain: async () => ({ accountSequence: sequence, nowSeconds: WITHIN_LIFETIME_SECONDS }),
+      sendToRpc: async () => ({ status: 'PENDING', hash: '' }), pollTransaction: async () => 'FAILED',
+    }));
+    const res = await app.inject({ method: 'POST', url: '/api/tx/sponsor-and-submit', payload: { action: 'approve', escrowId: expected.contractId, signedXdr } });
+    assert.equal(res.statusCode, 400, 'approve sin milestoneIndex devuelve 400');
+    assert.equal(res.json().error.code, 'INVALID_REQUEST', 'código INVALID_REQUEST');
   });
 
   it('devuelve UNKNOWN ante error de red en RPC o TRY_AGAIN_LATER, y sondea ante DUPLICATE', async () => {

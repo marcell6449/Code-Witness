@@ -26,8 +26,8 @@ function matchPattern(value: unknown, pattern: RegExp, field: string): string {
 }
 
 function positiveAmount(value: unknown): string {
-  if (typeof value !== 'string' && typeof value !== 'number') {
-    throw new InputError('INVALID_REQUEST', 'amount inválido');
+  if (typeof value !== 'string') {
+    throw new InputError('INVALID_REQUEST', 'amount debe ser texto decimal');
   }
   try {
     const formatted = formatUsdc(value);

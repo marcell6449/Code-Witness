@@ -60,20 +60,25 @@ describe('rutas agent/run y escrows/dispute (B13)', () => {
     assert.equal(res.json().error.code, 'ALREADY_DISPUTED', 'código de idempotencia');
   });
 
-  it('POST /api/escrows/dispute ancla, valida XDR, firma con AGENT_KEY y envía', async () => {
+  it('POST /api/escrows/dispute ancla, valida XDR completo, firma con AGENT_KEY y envía', async () => {
     const app = Fastify();
     const rawXdr = readFileSync(new URL('dispute.xdr', FIXTURES_DIR), 'utf8').trim();
     const parsed = TransactionBuilder.fromXDR(rawXdr, Networks.TESTNET) as Transaction;
     const signerKey = Keypair.random();
+    const data = JSON.parse(readFileSync(new URL('expected.json', FIXTURES_DIR), 'utf8')) as { contractId: string };
+    const reason = `alert-42|${'bb'.repeat(32)}`;
     const env = parsed.toEnvelope();
     env.v1().tx().sourceAccount(xdr.MuxedAccount.keyTypeEd25519(signerKey.rawPublicKey()));
+    const op = env.v1().tx().operations()[0]?.body().invokeHostFunctionOp();
+    const ic = op?.hostFunction().invokeContract();
+    if (ic) ic.args([xdr.ScVal.scvAddress(xdr.ScAddress.scAddressTypeAccount(signerKey.xdrPublicKey())), xdr.ScVal.scvVec([xdr.ScVal.scvU32(1)]), xdr.ScVal.scvString(reason)]);
+    const authRoot = op?.auth()[0]?.rootInvocation().function().contractFn();
+    if (authRoot && ic) authRoot.args(ic.args());
     const unsignedXdr = env.toXDR('base64');
-    const data = JSON.parse(readFileSync(new URL('expected.json', FIXTURES_DIR), 'utf8')) as { contractId: string };
     const escrow: EscrowView = { ...mockEscrow, contractId: data.contractId };
-    const reasons: string[] = [];
     const tw: Tw = {
       ...mockTw(escrow, unsignedXdr),
-      buildDispute: async (_id, _i, _s, reason) => { reasons.push(reason); return { unsignedXdr }; },
+      buildDispute: async () => ({ unsignedXdr }),
       submit: async () => ({ hash: 'ef'.repeat(32), status: 'SUCCESS' }),
     };
     await app.register(disputeRoutes({
@@ -82,7 +87,32 @@ describe('rutas agent/run y escrows/dispute (B13)', () => {
     }));
     const res = await app.inject({ method: 'POST', url: '/api/escrows/dispute', payload: { escrowId: data.contractId, milestoneIndex: 1 } });
     assert.equal(res.statusCode, 200, 'disputa enviada');
-    assert.deepEqual(reasons, [`alert-42|${'bb'.repeat(32)}`], 'reason = <alertId>|<merkleRoot>');
+    assert.equal(res.json().reason, reason, 'reason = <alertId>|<merkleRoot>');
     assert.equal(res.json().hash, 'ef'.repeat(32), 'devuelve hash');
+  });
+
+  it('POST /api/escrows/dispute rechaza XDR malicioso (p. ej. fund_escrow) sobre el mismo contrato', async () => {
+    const app = Fastify();
+    const fundXdr = readFileSync(new URL('fund.xdr', FIXTURES_DIR), 'utf8').trim();
+    const parsed = TransactionBuilder.fromXDR(fundXdr, Networks.TESTNET) as Transaction;
+    const signerKey = Keypair.random();
+    const env = parsed.toEnvelope();
+    env.v1().tx().sourceAccount(xdr.MuxedAccount.keyTypeEd25519(signerKey.rawPublicKey()));
+    const data = JSON.parse(readFileSync(new URL('expected.json', FIXTURES_DIR), 'utf8')) as { contractId: string };
+    const escrow: EscrowView = { ...mockEscrow, contractId: data.contractId };
+    let submitted = false;
+    const tw: Tw = {
+      ...mockTw(escrow, env.toXDR('base64')),
+      buildDispute: async () => ({ unsignedXdr: env.toXDR('base64') }),
+      submit: async () => { submitted = true; return { hash: '0'.repeat(64), status: 'SUCCESS' }; },
+    };
+    await app.register(disputeRoutes({
+      tw, signerKey,
+      anchorForDispute: async () => ({ alertId: 'alert-1', merkleRoot: 'aa'.repeat(32) }),
+    }));
+    const res = await app.inject({ method: 'POST', url: '/api/escrows/dispute', payload: { escrowId: data.contractId, milestoneIndex: 1 } });
+    assert.equal(res.statusCode, 502, 'rechaza función distinta a dispute_milestones');
+    assert.equal(res.json().error.code, 'INVALID_DISPUTE_XDR', 'código de rechazo');
+    assert.equal(submitted, false, 'jamás envía el XDR malicioso');
   });
 });

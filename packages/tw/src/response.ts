@@ -28,12 +28,19 @@ export function text(value: unknown, path: string): string {
   return typeof value === 'string' ? value : malformed(path);
 }
 
-const numeric = (value: unknown, path: string): number => (typeof value === 'number' ? value : malformed(path));
+const numeric = (value: unknown, path: string): number => (typeof value === 'number' && Number.isFinite(value) ? value : malformed(path));
+const positiveInt = (value: unknown, path: string): number => (typeof value === 'number' && Number.isInteger(value) && value >= 1 ? value : malformed(path));
 const flag = (value: unknown, path: string): boolean => (typeof value === 'boolean' ? value : malformed(path));
 const texts = (value: unknown, path: string): string[] => list(value, path).map((item, i) => text(item, `${path}[${i}]`));
 
+const ARRAY_ROLES = ['approvers', 'serviceProviders', 'releaseSigners', 'disputeResolvers'] as const;
+const STRING_ROLES = ['admin', 'platform'] as const;
+
 function roles(value: unknown): EscrowView['roles'] {
-  const entries = Object.entries(record(value, 'roles'));
+  const source = record(value, 'roles');
+  for (const key of ARRAY_ROLES) if (!Array.isArray(source[key])) malformed(`roles.${key}`);
+  for (const key of STRING_ROLES) if (typeof source[key] !== 'string') malformed(`roles.${key}`);
+  const entries = Object.entries(source);
   return Object.fromEntries(entries.map(([name, role]) => [name, Array.isArray(role) ? texts(role, name) : text(role, name)]));
 }
 
@@ -48,7 +55,7 @@ function milestone(value: unknown, index: number): MilestoneView {
     receiver: text(source['receiver'], `${path}.receiver`),
     status: text(source['status'], `${path}.status`),
     evidence: text(source['evidence'], `${path}.evidence`),
-    approvalsTarget: numeric(approvals['target'], `${path}.target`),
+    approvalsTarget: positiveInt(approvals['target'], `${path}.target`),
     approvedBy: texts(approvals['approvedBy'], `${path}.approvedBy`),
     disputed: flag(dispute['isDisputed'], `${path}.isDisputed`),
     resolved: flag(dispute['resolved'], `${path}.resolved`),

@@ -32,6 +32,7 @@ function assertAccounts(accounts: RehearsalAccounts, usdcIssuer: string): void {
   }
   const nonPlatform = [accounts.agent, accounts.treasury, accounts.supplier, accounts.auditor];
   if (nonPlatform.includes(accounts.admin)) throw new DeployPlanError('ROLE_CONFLICT', 'admin debe ser distinto de los demás roles salvo platform');
+  if (accounts.agent === accounts.treasury) throw new DeployPlanError('ROLE_CONFLICT', 'agent y treasury no pueden coincidir en approvers');
   const nonAuditor = [accounts.admin, accounts.platform, accounts.agent, accounts.treasury, accounts.supplier];
   if (nonAuditor.includes(accounts.auditor)) throw new DeployPlanError('ROLE_CONFLICT', 'auditor no puede coincidir con otro rol');
 }

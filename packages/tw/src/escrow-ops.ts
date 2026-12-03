@@ -6,6 +6,7 @@ import { build, type Call, caller, NEVER_SENT, ROUTE, SEND_ROUTE, type TwConfig 
 import { record, text, TwError } from './response.ts';
 
 const INDEXER_LAGGING = 'STELLAR_TX_SUBMITTED_INDEXER_LAGGING';
+const CONTRACT_ID = /^C[A-Z2-7]{55}$/;
 
 export interface DeployRoles {
   approvers: string[]; serviceProviders: string[]; releaseSigners: string[]; disputeResolvers: string[];
@@ -35,7 +36,9 @@ const txHash = (signedXdr: string): string => Buffer.from(TransactionBuilder.fro
 async function buildDeploy(call: Call, request: DeployRequest): Promise<Built & { contractId: string }> {
   const body = { ...request, milestones: request.milestones.map((m) => ({ ...m, amount: wireAmount(m.amount) })) };
   const response = record(await call(`${ROUTE}/deploy`, body), 'deploy');
-  return { unsignedXdr: text(response['unsignedXdr'], 'unsignedXdr'), contractId: text(response['contractId'], 'contractId') };
+  const contractId = text(response['contractId'], 'contractId');
+  if (!CONTRACT_ID.test(contractId)) throw new TwError('TW_MALFORMED_RESPONSE', 'contractId inválido en deploy');
+  return { unsignedXdr: text(response['unsignedXdr'], 'unsignedXdr'), contractId };
 }
 
 async function submitDeploy(call: Call, signedXdr: string): Promise<DeployOutcome> {
@@ -43,7 +46,11 @@ async function submitDeploy(call: Call, signedXdr: string): Promise<DeployOutcom
   try {
     const response = record(await call(SEND_ROUTE, { signedXdr }), 'send');
     if (response['txHash'] !== hash) return { hash, status: 'UNKNOWN', contractId: null };
-    if (typeof response['contractId'] === 'string') return { hash, status: 'SUCCESS', contractId: response['contractId'] };
+    if (typeof response['contractId'] === 'string') {
+      return CONTRACT_ID.test(response['contractId'])
+        ? { hash, status: 'SUCCESS', contractId: response['contractId'] }
+        : { hash, status: 'UNKNOWN', contractId: null };
+    }
     return { hash, status: response['code'] === INDEXER_LAGGING ? 'SUCCESS' : 'UNKNOWN', contractId: null };
   } catch (error) {
     return { hash, status: error instanceof TwError && NEVER_SENT.has(error.code) ? 'FAILED' : 'UNKNOWN', contractId: null };

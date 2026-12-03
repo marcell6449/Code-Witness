@@ -17,6 +17,9 @@ function parseSponsorRequest(body: unknown): SponsorRequest {
   const signedXdr = rec['signedXdr'];
   if (typeof signedXdr !== 'string' || signedXdr.trim() === '') throw new SponsorError('INVALID_REQUEST', 'falta signedXdr');
   const idx = rec['milestoneIndex'];
+  if (action === 'approve' && (typeof idx !== 'number' || !Number.isSafeInteger(idx) || idx < 0)) {
+    throw new SponsorError('INVALID_REQUEST', 'approve exige milestoneIndex entero no negativo');
+  }
   if (idx !== undefined && (typeof idx !== 'number' || !Number.isSafeInteger(idx) || idx < 0)) {
     throw new SponsorError('INVALID_REQUEST', 'milestoneIndex inválido');
   }
@@ -28,7 +31,7 @@ function toHttpError(error: unknown): { status: number; body: ApiError } {
     const status = error.code === 'POLICY_NOT_FOUND' ? 404 : 400;
     return { status, body: { error: { code: error.code, message: error.message } } };
   }
-  return { status: 500, body: { error: { code: 'SPONSOR_FAILED', message: error instanceof Error ? error.message : String(error) } } };
+  return { status: 500, body: { error: { code: 'SPONSOR_FAILED', message: 'error interno al patrocinar transacción' } } };
 }
 
 export function sponsorRoutes(deps: SponsorDeps): FastifyPluginAsync {

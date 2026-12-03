@@ -52,12 +52,14 @@ async function main(): Promise<void> {
   const ops = createTwOps({ baseUrl: required('TW_BASE_URL'), apiKey: required('TW_API_KEY') });
   const built = await ops.buildDeploy(buildDeployPlan(accounts, required('USDC_ISSUER'), `cw-${scale}-${Date.now()}`, scale));
   const outcome = await ops.submitDeploy(signChecked(built.unsignedXdr, admin, null));
-  const contractId = outcome.contractId ?? built.contractId;
+  const contractId = outcome.contractId || built.contractId;
   log(outcome.status === 'SUCCESS' ? 'info' : 'error', 'DEPLOY_RESULT', {
     status: outcome.status, scale, totalUsdc: deployTotal(scale), contractId,
     contractUrl: `${EXPLORER}/contract/${contractId}`, txUrl: `${EXPLORER}/tx/${outcome.hash}`,
   });
-  if (outcome.status !== 'SUCCESS') throw new Error(`deploy en estado ${outcome.status}; revisar ${outcome.hash}`);
+  if (outcome.status !== 'SUCCESS' || contractId !== built.contractId || !/^C[A-Z2-7]{55}$/.test(contractId)) {
+    throw new Error(`deploy en estado ${outcome.status} o contractId inesperado; revisar ${outcome.hash}`);
+  }
   if (process.argv.includes('--write-env')) updateEscrowEnv(contractId, treasury, log);
 }
 

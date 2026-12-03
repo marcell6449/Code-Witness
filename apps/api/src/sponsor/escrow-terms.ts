@@ -19,6 +19,17 @@ const num = (value: unknown, path: string): number => {
   return value;
 };
 
+const u32 = (value: unknown, path: string): number => {
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 0 || value > 0xffffffff) {
+    throw new SponsorError('XDR_REJECTED', `${path} debe ser entero u32`);
+  }
+  return value;
+};
+
+const safeAmount = (value: unknown, path: string): string => {
+  try { return formatUsdc(num(value, path)); } catch { throw new SponsorError('XDR_REJECTED', `${path} monto inválido`); }
+};
+
 const bool = (value: unknown, path: string): boolean => {
   if (typeof value !== 'boolean') throw new SponsorError('XDR_REJECTED', `${path} debe ser booleano`);
   return value;
@@ -45,25 +56,26 @@ function mapMilestone(value: unknown, i: number): EscrowMilestoneTerms {
   const app = obj(m['approvals'], `${path}.approvals`);
   const disp = obj(m['dispute'], `${path}.dispute`);
   return {
-    amount: formatUsdc(num(m['amount'], `${path}.amount`)), receiver: str(m['receiver'], `${path}.receiver`),
+    amount: safeAmount(m['amount'], `${path}.amount`), receiver: str(m['receiver'], `${path}.receiver`),
     description: str(m['description'], `${path}.description`), status: str(m['status'], `${path}.status`),
     evidence: str(m['evidence'], `${path}.evidence`),
-    approvals: { target: num(app['target'], `${path}.target`), approvalCount: num(app['approvalCount'], `${path}.count`), approvedBy: strList(app['approvedBy'], `${path}.approvedBy`) },
+    approvals: { target: u32(app['target'], `${path}.target`), approvalCount: u32(app['approvalCount'], `${path}.count`), approvedBy: strList(app['approvedBy'], `${path}.approvedBy`) },
     dispute: { isDisputed: bool(disp['isDisputed'], `${path}.isDisputed`), reason: str(disp['reason'], `${path}.reason`), resolved: bool(disp['resolved'], `${path}.resolved`) },
     released: bool(m['released'], `${path}.released`),
   };
 }
 
-export function toEscrowTerms(raw: unknown): EscrowTerms {
+export function toEscrowTerms(raw: unknown, expectedContractId?: string): EscrowTerms {
   const root = obj(raw, 'escrow');
+  if (expectedContractId && root['contractId'] !== expectedContractId) throw new SponsorError('XDR_REJECTED', 'contractId del escrow no coincide');
   const trust = obj(root['trustline'], 'trustline');
   const trustlineContract = typeof trust['contractId'] === 'string' ? trust['contractId'] : str(trust['address'], 'trustline.address');
   const list = root['milestones'];
   if (!Array.isArray(list)) throw new SponsorError('XDR_REJECTED', 'milestones debe ser lista');
   return {
     engagementId: str(root['engagementId'], 'engagementId'), title: str(root['title'], 'title'),
-    description: str(root['description'], 'description'), platformFee: num(root['platformFee'], 'platformFee'),
-    receiverMemo: typeof root['receiverMemo'] === 'number' ? root['receiverMemo'] : 0,
+    description: str(root['description'], 'description'), platformFee: u32(root['platformFee'], 'platformFee'),
+    receiverMemo: root['receiverMemo'] === undefined ? 0 : u32(root['receiverMemo'], 'receiverMemo'),
     trustlineContract, roles: mapRoles(root['roles']), milestones: list.map(mapMilestone),
   };
 }

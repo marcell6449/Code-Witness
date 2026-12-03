@@ -47,6 +47,14 @@ describe('getEscrow', () => {
     await assert.rejects(reads(broken).tw.getEscrow(ESCROW.contractId), /released/, 'respuesta mal formada');
   });
 
+  it('falla si approvals.target es 0 o falta un rol obligatorio', async () => {
+    const first = ESCROW.milestones[0] as Record<string, unknown>;
+    const badTarget = { ...ESCROW, milestones: [{ ...first, approvals: { ...(first['approvals'] as Record<string, unknown>), target: 0 } }] };
+    await assert.rejects(reads(badTarget).tw.getEscrow(ESCROW.contractId), TwError, 'approvals.target < 1 rechazado');
+    const badRoles = { ...ESCROW, roles: { approvers: ['G1'] } };
+    await assert.rejects(reads(badRoles).tw.getEscrow(ESCROW.contractId), TwError, 'roles incompletos rechazados');
+  });
+
   it('falla si la respuesta es de otro contrato', async () => {
     await assert.rejects(reads({ ...ESCROW, contractId: 'C' }).tw.getEscrow(ESCROW.contractId), TwError, 'contrato distinto');
   });

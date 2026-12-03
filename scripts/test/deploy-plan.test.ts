@@ -40,8 +40,9 @@ describe('buildDeployPlan', () => {
     assert.deepEqual(plan.roles.approvers, [ACCOUNTS.agent, ACCOUNTS.treasury], 'approvers incluye tesorería Cavos');
   });
 
-  it('rechaza si admin coincide con tesorería o auditor con otro rol', () => {
+  it('rechaza si admin coincide con tesorería, auditor con otro rol o agent con tesorería', () => {
     assert.throws(() => buildDeployPlan({ ...ACCOUNTS, admin: ACCOUNTS.treasury }, ISSUER, 'e', 'rehearsal'), DeployPlanError, 'admin repetido');
     assert.throws(() => buildDeployPlan({ ...ACCOUNTS, auditor: ACCOUNTS.supplier }, ISSUER, 'e', 'rehearsal'), DeployPlanError, 'auditor repetido');
+    assert.throws(() => buildDeployPlan({ ...ACCOUNTS, treasury: ACCOUNTS.agent }, ISSUER, 'e', 'rehearsal'), DeployPlanError, 'approvers duplicados');
   });
 });
