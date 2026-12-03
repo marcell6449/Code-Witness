@@ -63,23 +63,56 @@ export function webConfigFromBuild(): WebConfig {
   });
 }
 
-export interface FundWebConfig {
-  apiUrl: string;
-  escrowContractId: string;
-  defaultAmount: string;
+export interface EscrowRolePubkeys {
+  supplier: string;
+  agent: string;
+  admin: string;
+  platform: string;
+  auditor: string;
 }
 
+export interface FundWebConfig {
+  apiUrl: string;
+  rpcUrl: string;
+  usdcSacId: string;
+  escrowContractId: string;
+  scale: 'rehearsal' | 'final';
+  defaultAmount: string;
+  roles: EscrowRolePubkeys;
+}
+
+const cleanUrl = (raw: string | undefined, fallback: string): string => (raw?.trim() || fallback).replace(/\/+$/, '');
+
 export function readFundConfig(env: WebEnv): FundWebConfig {
-  const apiUrl = (env['NEXT_PUBLIC_API_URL']?.trim() || 'http://localhost:4001').replace(/\/+$/, '');
-  const escrowContractId = env['NEXT_PUBLIC_ESCROW_CONTRACT_ID']?.trim() ?? '';
-  const scale = env['NEXT_PUBLIC_DEMO_SCALE']?.trim();
-  return { apiUrl, escrowContractId, defaultAmount: scale === 'final' ? '10.0000000' : '1.0000000' };
+  const scale = env['NEXT_PUBLIC_DEMO_SCALE']?.trim() === 'final' ? 'final' : 'rehearsal';
+  return {
+    apiUrl: cleanUrl(env['NEXT_PUBLIC_API_URL'], 'http://localhost:4001'),
+    rpcUrl: cleanUrl(env['NEXT_PUBLIC_STELLAR_RPC_URL'], 'https://soroban-testnet.stellar.org'),
+    usdcSacId: env['NEXT_PUBLIC_USDC_SAC_ID']?.trim() ?? '',
+    escrowContractId: env['NEXT_PUBLIC_ESCROW_CONTRACT_ID']?.trim() ?? '',
+    scale,
+    defaultAmount: scale === 'final' ? '10.0000000' : '1.0000000',
+    roles: {
+      supplier: env['NEXT_PUBLIC_SUPPLIER_PUBKEY']?.trim() ?? '',
+      agent: env['NEXT_PUBLIC_AGENT_PUBKEY']?.trim() ?? '',
+      admin: env['NEXT_PUBLIC_ADMIN_PUBKEY']?.trim() ?? '',
+      platform: env['NEXT_PUBLIC_PLATFORM_PUBKEY']?.trim() ?? '',
+      auditor: env['NEXT_PUBLIC_AUDITOR_PUBKEY']?.trim() ?? '',
+    },
+  };
 }
 
 export function fundConfigFromBuild(): FundWebConfig {
   return readFundConfig({
     NEXT_PUBLIC_API_URL: process.env.NEXT_PUBLIC_API_URL,
+    NEXT_PUBLIC_STELLAR_RPC_URL: process.env.NEXT_PUBLIC_STELLAR_RPC_URL,
+    NEXT_PUBLIC_USDC_SAC_ID: process.env.NEXT_PUBLIC_USDC_SAC_ID,
     NEXT_PUBLIC_ESCROW_CONTRACT_ID: process.env.NEXT_PUBLIC_ESCROW_CONTRACT_ID,
     NEXT_PUBLIC_DEMO_SCALE: process.env.NEXT_PUBLIC_DEMO_SCALE,
+    NEXT_PUBLIC_SUPPLIER_PUBKEY: process.env.NEXT_PUBLIC_SUPPLIER_PUBKEY,
+    NEXT_PUBLIC_AGENT_PUBKEY: process.env.NEXT_PUBLIC_AGENT_PUBKEY,
+    NEXT_PUBLIC_ADMIN_PUBKEY: process.env.NEXT_PUBLIC_ADMIN_PUBKEY,
+    NEXT_PUBLIC_PLATFORM_PUBKEY: process.env.NEXT_PUBLIC_PLATFORM_PUBKEY,
+    NEXT_PUBLIC_AUDITOR_PUBKEY: process.env.NEXT_PUBLIC_AUDITOR_PUBKEY,
   });
 }

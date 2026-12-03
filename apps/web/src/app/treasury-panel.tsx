@@ -113,12 +113,11 @@ function OperationalCards({ wallet, config, fundConfig, onDone }: {
   wallet: StellarWallet; config: WebConfig; fundConfig: FundWebConfig; onDone: () => void;
 }) {
   if (wallet.status === 'needs-device-approval') return null;
-  const scale = fundConfig.defaultAmount === '10.0000000' ? 'final' : 'rehearsal';
   return (
     <>
-      <SignMessageCard wallet={wallet} apiUrl={fundConfig.apiUrl} escrowId={fundConfig.escrowContractId} scale={scale} onDone={onDone} />
+      <SignMessageCard wallet={wallet} apiUrl={fundConfig.apiUrl} escrowId={fundConfig.escrowContractId} scale={fundConfig.scale} onDone={onDone} />
       <FundEscrowCard wallet={wallet} webConfig={config} fundConfig={fundConfig} onDone={onDone} />
-      <ApproveAndDisputeCard wallet={wallet} apiUrl={fundConfig.apiUrl} escrowId={fundConfig.escrowContractId} scale={scale} onDone={onDone} />
+      <ApproveAndDisputeCard wallet={wallet} webConfig={config} fundConfig={fundConfig} onDone={onDone} />
     </>
   );
 }

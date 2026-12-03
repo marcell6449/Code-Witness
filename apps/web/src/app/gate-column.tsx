@@ -32,9 +32,9 @@ function GateTrafficLight({ lastRun }: { lastRun: AgentRunResult | null }) {
 function resolveAnchor(lastRun: AgentRunResult | null, witness: WitnessState | null): { merkleRoot: string; txHash: string } | null {
   if (lastRun?.anchor.status === 'confirmed') return { merkleRoot: lastRun.anchor.merkleRoot, txHash: lastRun.anchor.txHash };
   if (lastRun?.gate?.merkleRootHex && lastRun.gate.anchorTxHash) return { merkleRoot: lastRun.gate.merkleRootHex, txHash: lastRun.gate.anchorTxHash };
-  const last = witness?.anchors.at(-1) as { merkle_root?: string; merkleRoot?: string; tx_hash?: string; txHash?: string } | undefined;
-  const root = last?.merkleRoot ?? last?.merkle_root;
-  const tx = last?.txHash ?? last?.tx_hash;
+  const last = witness?.anchors.at(-1) as { merkle_root?: unknown; merkleRoot?: unknown; tx_hash?: unknown; txHash?: unknown } | undefined;
+  const root = typeof last?.merkleRoot === 'string' ? last.merkleRoot : (typeof last?.merkle_root === 'string' ? last.merkle_root : null);
+  const tx = typeof last?.txHash === 'string' ? last.txHash : (typeof last?.tx_hash === 'string' ? last.tx_hash : null);
   return root && tx ? { merkleRoot: root, txHash: tx } : null;
 }
 

@@ -83,7 +83,7 @@ export function Dashboard({ webConfig, fundConfig }: { webConfig: WebConfig; fun
           <TreasuryPanel config={webConfig} fundConfig={{ ...fundConfig, escrowContractId: cleanId }} onEscrowChange={refresh} />
           {witness && <MilestonesCard milestones={witness.escrow.milestones} />}
         </div>
-        <AgentColumn apiUrl={fundConfig.apiUrl} escrowId={cleanId} lastRun={lastRun} onRunComplete={setLastRun} onStatusChange={refresh} />
+        <AgentColumn apiUrl={fundConfig.apiUrl} escrowId={cleanId} supplierPubkey={fundConfig.roles.supplier} scale={fundConfig.scale} lastRun={lastRun} onRunComplete={setLastRun} onStatusChange={refresh} />
         <GateColumn lastRun={lastRun} witness={witness} onRefresh={refresh} />
       </div>
     </>

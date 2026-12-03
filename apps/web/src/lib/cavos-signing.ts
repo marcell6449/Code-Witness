@@ -65,25 +65,53 @@ function checkChallengeWindow(issuedAt: string, expiresAt: string, nowMs: number
   if (expires <= issued || expires - issued > MAX_CHALLENGE_TTL_MS) throw new Error('TTL del reto fuera de límite (máx. 30 min)');
 }
 
-export function parseHumanApprovalChallenge(
-  canonical: string,
-  expected: { escrowId: string; milestoneIndex: number; expectedSkillHash?: string; nowMs?: number },
-): HumanChallengeView {
+function canonicalReceiptString(rec: Record<string, unknown>): string {
+  return JSON.stringify({
+    amount: rec['amount'], domain: rec['domain'], escrowId: rec['escrowId'], expiresAt: rec['expiresAt'],
+    invoiceHash: rec['invoiceHash'], issuedAt: rec['issuedAt'], milestoneIndex: rec['milestoneIndex'],
+    milestoneNonce: rec['milestoneNonce'], receiver: rec['receiver'], result: rec['result'],
+    skillPolicyHash: rec['skillPolicyHash'], type: rec['type'],
+  });
+}
+
+export interface ChallengeExpected {
+  escrowId: string;
+  milestoneIndex: number;
+  expectedSkillHash?: string;
+  expectedReceiver?: string;
+  expectedAmount?: string;
+  nowMs?: number;
+}
+
+function checkExpectedReceiptFields(view: HumanChallengeView, expected: ChallengeExpected): void {
+  if (expected.expectedSkillHash && view.skillPolicyHash !== expected.expectedSkillHash) {
+    throw new Error('skillPolicyHash no coincide con SKILL.md');
+  }
+  if (expected.expectedReceiver && view.receiver !== expected.expectedReceiver) {
+    throw new Error('el receptor del reto no coincide con el proveedor fijado');
+  }
+  if (expected.expectedAmount && view.amount !== formatUsdc(expected.expectedAmount)) {
+    throw new Error('el monto del reto no coincide con el hito fijado');
+  }
+}
+
+export function parseHumanApprovalChallenge(canonical: string, expected: ChallengeExpected): HumanChallengeView {
   const parsed: unknown = JSON.parse(canonical);
   if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) throw new Error('reto mal formado');
   const rec = parsed as Record<string, unknown>;
   if (Object.keys(rec).sort().join(',') !== RECEIPT_KEYS) throw new Error('el reto contiene campos faltantes o extra');
+  if (canonicalReceiptString(rec) !== canonical) throw new Error('el reto no está en forma canónica RFC 8785');
   if (rec['domain'] !== RECEIPT_DOMAIN || rec['type'] !== 'human_approval') throw new Error('dominio o tipo de recibo inválido');
   if (rec['escrowId'] !== expected.escrowId || rec['milestoneIndex'] !== expected.milestoneIndex) throw new Error('reto corresponde a otro escrow u hito');
   if (rec['result'] !== 'approved') throw new Error('result debe ser approved');
-  const skillPolicyHash = expectStr(rec, 'skillPolicyHash', HEX64);
-  if (expected.expectedSkillHash && skillPolicyHash !== expected.expectedSkillHash) throw new Error('skillPolicyHash no coincide con SKILL.md');
   const [issuedAt, expiresAt] = [expectStr(rec, 'issuedAt'), expectStr(rec, 'expiresAt')];
   checkChallengeWindow(issuedAt, expiresAt, expected.nowMs ?? Date.now());
-  return {
+  const view: HumanChallengeView = {
     escrowId: expected.escrowId, milestoneIndex: expected.milestoneIndex,
     receiver: expectStr(rec, 'receiver', STELLAR_ACCOUNT), amount: formatUsdc(expectStr(rec, 'amount')),
     invoiceHash: expectStr(rec, 'invoiceHash', HEX64), milestoneNonce: expectStr(rec, 'milestoneNonce', HEX64),
-    skillPolicyHash, issuedAt, expiresAt,
+    skillPolicyHash: expectStr(rec, 'skillPolicyHash', HEX64), issuedAt, expiresAt,
   };
+  checkExpectedReceiptFields(view, expected);
+  return view;
 }

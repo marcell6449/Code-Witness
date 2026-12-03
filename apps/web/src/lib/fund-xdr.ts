@@ -1,6 +1,13 @@
 // Decodificación, validación xdr-guard (V1-V6) y verificación V10 tras signXdr para fund/approve en navegador (§8).
-import { createXdrGuard, fromStroops, type FundExpected, type XdrCheck } from '@code-witness/core';
+import {
+  createXdrGuard, fromStroops, type ApproveExpected, type EscrowTerms, type FundExpected, type XdrCheck, type XdrExpected,
+} from '@code-witness/core';
 import { Address, Keypair, Networks, scValToNative, Transaction, TransactionBuilder, xdr } from '@stellar/stellar-sdk';
+import { STELLAR_ACCOUNT, type FundWebConfig, type WebConfig } from './config.ts';
+import { SCALE_MILESTONE_AMOUNTS } from './demo-presets.ts';
+
+const CONTRACT_ID = /^C[A-Z2-7]{55}$/;
+const DEFAULT_MAX_AUTH_LEDGER = 0xffffffff;
 
 export class FundXdrError extends Error {
   constructor(readonly code: string, message: string) {
@@ -94,16 +101,99 @@ export function decodeApproveSummary(unsignedXdr: string): ApproveSummary {
   };
 }
 
+export async function validateBeforeSign(
+  unsignedXdr: string,
+  expected: XdrExpected,
+  deps: { horizonUrl: string; fetch?: typeof fetch; nowSeconds?: () => number },
+): Promise<GuardOutcome> {
+  const check = await createXdrGuard({ fetch: deps.fetch, nowSeconds: deps.nowSeconds })
+    .validateXdr(unsignedXdr, { ...expected, horizonUrl: deps.horizonUrl });
+  return check.ok
+    ? { status: 'validated', label: check.summary['layers'] ?? 'V1-V6', check }
+    : { status: 'rejected', label: check.layer, check };
+}
+
 export async function validateFundBeforeSign(
   unsignedXdr: string,
   expected: FundExpected | null,
   deps: { horizonUrl: string; fetch?: typeof fetch; nowSeconds?: () => number },
 ): Promise<GuardOutcome> {
   if (expected === null) return { status: 'unvalidated', label: 'SIN VALIDAR', check: null };
-  const check = await createXdrGuard({ fetch: deps.fetch, nowSeconds: deps.nowSeconds }).validateXdr(unsignedXdr, { ...expected, horizonUrl: deps.horizonUrl });
-  return check.ok
-    ? { status: 'validated', label: check.summary['layers'] ?? 'V1-V6', check }
-    : { status: 'rejected', label: check.layer, check };
+  return validateBeforeSign(unsignedXdr, expected, deps);
+}
+
+interface BenignMetadata { engagementId: string; title: string; description: string; milestoneMeta: Array<{ description: string; status: string; evidence: string }> }
+
+function readBenignMetadata(unsignedXdr: string): BenignMetadata {
+  const op = contractOp(parseV1Tx(unsignedXdr));
+  const raw: unknown = op.func.invokeContract().args()[1] ? scValToNative(op.func.invokeContract().args()[1]) : null;
+  const rec = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>;
+  const list = Array.isArray(rec['milestones']) ? rec['milestones'] : [];
+  return {
+    engagementId: typeof rec['engagement_id'] === 'string' ? rec['engagement_id'] : '',
+    title: typeof rec['title'] === 'string' ? rec['title'] : '',
+    description: typeof rec['description'] === 'string' ? rec['description'] : '',
+    milestoneMeta: list.map((item: unknown, i) => {
+      const m = (typeof item === 'object' && item !== null ? item : {}) as Record<string, unknown>;
+      return {
+        description: typeof m['description'] === 'string' ? m['description'] : `Hito ${i + 1}`,
+        status: typeof m['status'] === 'string' ? m['status'] : '',
+        evidence: typeof m['evidence'] === 'string' ? m['evidence'] : '',
+      };
+    }),
+  };
+}
+
+function assertBrowserRoles(cfg: FundWebConfig): void {
+  if (!CONTRACT_ID.test(cfg.usdcSacId)) throw new FundXdrError('MISSING_WEB_CONFIG', 'falta NEXT_PUBLIC_USDC_SAC_ID en apps/web/.env.local');
+  for (const [role, key] of Object.entries(cfg.roles)) {
+    if (!STELLAR_ACCOUNT.test(key)) throw new FundXdrError('MISSING_WEB_CONFIG', `falta NEXT_PUBLIC_${role.toUpperCase()}_PUBKEY en apps/web/.env.local`);
+  }
+}
+
+function buildPinnedEscrowTerms(cfg: FundWebConfig, treasury: string, meta?: BenignMetadata): EscrowTerms {
+  const amounts = SCALE_MILESTONE_AMOUNTS[cfg.scale];
+  return {
+    engagementId: meta?.engagementId ?? '', title: meta?.title ?? '', description: meta?.description ?? '',
+    platformFee: 0, receiverMemo: 0, trustlineContract: cfg.usdcSacId,
+    roles: {
+      admin: cfg.roles.admin, platform: cfg.roles.platform, approvers: [cfg.roles.agent, treasury],
+      serviceProviders: [cfg.roles.supplier], releaseSigners: [cfg.roles.agent],
+      disputeResolvers: [cfg.roles.auditor], observers: [],
+    },
+    milestones: amounts.map((amount, i) => ({
+      amount, receiver: cfg.roles.supplier,
+      description: meta?.milestoneMeta[i]?.description ?? `Hito ${i + 1}`,
+      status: meta?.milestoneMeta[i]?.status ?? '', evidence: meta?.milestoneMeta[i]?.evidence ?? '',
+      approvals: { target: i === 2 ? 2 : 1, approvalCount: 0, approvedBy: [] },
+      dispute: { isDisputed: false, reason: '', resolved: false }, released: false,
+    })),
+  };
+}
+
+export function buildFundExpectedFromConfig(
+  unsignedXdr: string, webCfg: WebConfig, fundCfg: FundWebConfig, escrowId: string, treasury: string, controlPubkey: string,
+): FundExpected {
+  assertBrowserRoles(fundCfg);
+  if (!STELLAR_ACCOUNT.test(controlPubkey)) throw new FundXdrError('MISSING_CONTROL_KEY', 'falta controlAddress de la wallet Cavos');
+  return {
+    action: 'fund', contractId: escrowId, treasury, controlPubkey, usdcSac: fundCfg.usdcSacId,
+    escrow: buildPinnedEscrowTerms(fundCfg, treasury, readBenignMetadata(unsignedXdr)),
+    amount: fundCfg.defaultAmount, rpcUrl: fundCfg.rpcUrl, horizonUrl: webCfg.horizonUrl,
+    maxAuthExpirationLedger: DEFAULT_MAX_AUTH_LEDGER,
+  };
+}
+
+export function buildApproveExpectedFromConfig(
+  webCfg: WebConfig, fundCfg: FundWebConfig, escrowId: string, milestoneIndex: number, treasury: string, controlPubkey: string,
+): ApproveExpected {
+  assertBrowserRoles(fundCfg);
+  if (!STELLAR_ACCOUNT.test(controlPubkey)) throw new FundXdrError('MISSING_CONTROL_KEY', 'falta controlAddress de la wallet Cavos');
+  return {
+    action: 'approve', contractId: escrowId, milestoneIndex, treasury, controlPubkey, usdcSac: fundCfg.usdcSacId,
+    escrow: buildPinnedEscrowTerms(fundCfg, treasury), rpcUrl: fundCfg.rpcUrl, horizonUrl: webCfg.horizonUrl,
+    maxAuthExpirationLedger: DEFAULT_MAX_AUTH_LEDGER,
+  };
 }
 
 const bytesToHex = (bytes: Uint8Array): string => Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
@@ -119,15 +209,17 @@ function assertSameBody(before: Transaction, after: Transaction): void {
   if (!sameHeader) throw new FundXdrError('BODY_CHANGED', 'signXdr alteró la cabecera de la transacción');
 }
 
-function validAuthCredential(entry: xdr.SorobanAuthorizationEntry, expectedSource: string): boolean {
+function validAuthCredential(entry: xdr.SorobanAuthorizationEntry, expectedSource: string, maxExpirationLedger?: number): boolean {
   const cred = entry.credentials();
   if (cred.switch().name === 'sorobanCredentialsSourceAccount') return true;
   if (cred.switch().name !== 'sorobanCredentialsAddress') return false;
-  const addr = Address.fromScAddress(cred.address().address()).toString();
-  return addr === expectedSource && cred.address().signature().switch().name !== 'scvVoid';
+  const addrCred = cred.address();
+  const addr = Address.fromScAddress(addrCred.address()).toString();
+  const expOk = maxExpirationLedger === undefined || addrCred.signatureExpirationLedger() <= maxExpirationLedger;
+  return addr === expectedSource && addrCred.signature().switch().name !== 'scvVoid' && expOk;
 }
 
-function assertSameInvocation(before: Transaction, after: Transaction): void {
+function assertSameInvocation(before: Transaction, after: Transaction, maxExpirationLedger?: number): void {
   const opB = contractOp(before);
   const opA = contractOp(after);
   if ((opB.source ?? before.source) !== (opA.source ?? after.source) || opB.func.toXDR('base64') !== opA.func.toXDR('base64')) {
@@ -139,23 +231,24 @@ function assertSameInvocation(before: Transaction, after: Transaction): void {
     const other = authA[i];
     return other !== undefined
       && entry.rootInvocation().toXDR('base64') === other.rootInvocation().toXDR('base64')
-      && validAuthCredential(other, before.source);
+      && validAuthCredential(other, before.source, maxExpirationLedger);
   });
   if (!sameAuth) throw new FundXdrError('AUTH_CHANGED', 'signXdr alteró las autorizaciones o credenciales');
 }
 
-export function verifySignedPreservesBody(unsignedXdr: string, signedXdr: string, controlPubkey?: string): { innerHash: string } {
+export function verifySignedPreservesBody(
+  unsignedXdr: string, signedXdr: string, controlPubkey: string, maxExpirationLedger?: number,
+): { innerHash: string } {
+  if (!STELLAR_ACCOUNT.test(controlPubkey)) throw new FundXdrError('MISSING_CONTROL_KEY', 'se requiere controlPubkey válido para verificar V10');
   const before = parseV1Tx(unsignedXdr);
   const after = parseV1Tx(signedXdr);
   assertSameBody(before, after);
-  assertSameInvocation(before, after);
+  assertSameInvocation(before, after, maxExpirationLedger);
   const [sig, ...extra] = after.signatures;
   if (!sig || extra.length > 0) throw new FundXdrError('SIG_COUNT', 'el XDR firmado debe traer exactamente una firma de sobre');
   const hash = after.hash();
-  if (controlPubkey) {
-    const key = Keypair.fromPublicKey(controlPubkey);
-    const hintOk = sig.hint().length === key.signatureHint().length && sig.hint().every((b, i) => b === key.signatureHint()[i]);
-    if (!hintOk || !key.verify(hash, sig.signature())) throw new FundXdrError('SIG_INVALID', 'la firma no corresponde a la clave de control');
-  }
+  const key = Keypair.fromPublicKey(controlPubkey);
+  const hintOk = sig.hint().length === key.signatureHint().length && sig.hint().every((b, i) => b === key.signatureHint()[i]);
+  if (!hintOk || !key.verify(hash, sig.signature())) throw new FundXdrError('SIG_INVALID', 'la firma no corresponde a la clave de control');
   return { innerHash: bytesToHex(hash) };
 }

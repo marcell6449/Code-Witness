@@ -48,9 +48,15 @@ describe('cavos-signing', () => {
       invoiceHash: HASH64, issuedAt: '2026-12-03T00:00:00.000Z', milestoneIndex: 2, milestoneNonce: 'cd'.repeat(32),
       receiver: RECEIVER, result: 'approved', skillPolicyHash: SKILL_HASHES.rehearsal, type: 'human_approval',
     });
-    const parsed = parseHumanApprovalChallenge(valid, { escrowId: ESCROW, milestoneIndex: 2, expectedSkillHash: SKILL_HASHES.rehearsal, nowMs });
+    const parsed = parseHumanApprovalChallenge(valid, {
+      escrowId: ESCROW, milestoneIndex: 2, expectedSkillHash: SKILL_HASHES.rehearsal,
+      expectedReceiver: RECEIVER, expectedAmount: '0.4000000', nowMs,
+    });
     assert.equal(parsed.receiver, RECEIVER, 'decodifica receptor');
     assert.equal(parsed.amount, '0.4000000', 'decodifica monto');
+    assert.throws(() => parseHumanApprovalChallenge(` ${valid}`, { escrowId: ESCROW, milestoneIndex: 2, nowMs }), Error, 'no canónico rechazado');
+    assert.throws(() => parseHumanApprovalChallenge(valid, { escrowId: ESCROW, milestoneIndex: 2, expectedReceiver: `G${'C'.repeat(55)}`, nowMs }), Error, 'receptor distinto');
+    assert.throws(() => parseHumanApprovalChallenge(valid, { escrowId: ESCROW, milestoneIndex: 2, expectedAmount: '0.3000000', nowMs }), Error, 'monto distinto');
     assert.throws(() => parseHumanApprovalChallenge(valid, { escrowId: ESCROW, milestoneIndex: 1, nowMs }), Error, 'hito distinto rechazado');
     assert.throws(() => parseHumanApprovalChallenge(valid.replace('"approved"', '"rejected"'), { escrowId: ESCROW, milestoneIndex: 2, nowMs }), Error, 'result != approved');
     assert.throws(() => parseHumanApprovalChallenge(valid, { escrowId: ESCROW, milestoneIndex: 2, nowMs: Date.parse('2026-12-03T00:31:00.000Z') }), Error, 'reto vencido');
