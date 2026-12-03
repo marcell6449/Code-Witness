@@ -1,6 +1,6 @@
 'use client';
 // Tarjeta B06: construir fund -> validar xdr-guard (o SIN VALIDAR) -> confirmar (V9) -> signXdr -> fee-bump RPC.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { buildFundTx, sponsorAndSubmitTx, type SubmittedTx } from '../lib/api-client.ts';
 import type { FundWebConfig, WebConfig } from '../lib/config.ts';
 import { decodeFundSummary, validateFundBeforeSign, verifySignedPreservesBody, type FundSummary, type GuardOutcome } from '../lib/fund-xdr.ts';
@@ -84,6 +84,7 @@ export function FundEscrowCard({ wallet, webConfig, fundConfig }: {
 }) {
   const [escrowId, setEscrowId] = useState(fundConfig.escrowContractId);
   const [amount, setAmount] = useState(fundConfig.defaultAmount);
+  useEffect(() => { if (fundConfig.escrowContractId) setEscrowId(fundConfig.escrowContractId); }, [fundConfig.escrowContractId]);
   const flow = useFundFlow(wallet, webConfig, fundConfig);
   return (
     <section className="card">

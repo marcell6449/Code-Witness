@@ -78,6 +78,17 @@ function wrapFeeBump(tx: Transaction, base: bigint, sponsorKey: Keypair): string
   return feeBump.toXDR();
 }
 
+async function submitAndConfirm(feeBumpXdr: string, innerHash: string, deps: SponsorDeps): Promise<{ hash: string; status: TxStatus }> {
+  try {
+    const sent = await deps.sendToRpc(feeBumpXdr);
+    if (sent.status === 'ERROR') return { hash: innerHash, status: 'FAILED' };
+    if (sent.status !== 'PENDING' && sent.status !== 'DUPLICATE') return { hash: innerHash, status: 'UNKNOWN' };
+    return { hash: innerHash, status: await deps.pollTransaction(innerHash) };
+  } catch {
+    return { hash: innerHash, status: 'UNKNOWN' };
+  }
+}
+
 export async function sponsorAndSubmit(req: SponsorRequest, deps: SponsorDeps): Promise<{ hash: string; status: TxStatus }> {
   const innerTx = parseInnerTransaction(req.signedXdr);
   const expected = await deps.loadExpected(req);
@@ -86,8 +97,5 @@ export async function sponsorAndSubmit(req: SponsorRequest, deps: SponsorDeps): 
   if (!check.ok) throw new SponsorError('XDR_REJECTED', `${check.layer}: ${check.detail}`);
   const base = computeFeeBumpBase(innerTx);
   const innerHash = innerTx.hash().toString('hex');
-  const sent = await deps.sendToRpc(wrapFeeBump(innerTx, base, deps.sponsorKey));
-  if (sent.status === 'ERROR' || sent.status === 'TRY_AGAIN_LATER') return { hash: innerHash, status: 'FAILED' };
-  const status = await deps.pollTransaction(innerHash);
-  return { hash: innerHash, status };
+  return submitAndConfirm(wrapFeeBump(innerTx, base, deps.sponsorKey), innerHash, deps);
 }

@@ -193,4 +193,28 @@ describe('sponsorAndSubmit (B12 / §8)', () => {
     assert.equal(terms.milestones[2]?.amount, '0.4000000', 'monto formateado');
     assert.throws(() => toEscrowTerms({}), SponsorError, 'objeto incompleto rechazado');
   });
+
+  it('devuelve UNKNOWN ante error de red en RPC o TRY_AGAIN_LATER, y sondea ante DUPLICATE', async () => {
+    const { signedXdr, expected, sequence } = signedFund([CONTROL]);
+    const innerHash = (TransactionBuilder.fromXDR(signedXdr, Networks.TESTNET) as Transaction).hash().toString('hex');
+    const baseDeps = {
+      sponsorKey: SPONSOR, loadExpected: async () => expected,
+      readChain: async () => ({ accountSequence: sequence, nowSeconds: WITHIN_LIFETIME_SECONDS }),
+    };
+
+    const onThrow = await sponsorAndSubmit({ action: 'fund', escrowId: expected.contractId, signedXdr }, {
+      ...baseDeps, sendToRpc: async () => { throw new Error('timeout'); }, pollTransaction: async () => 'SUCCESS',
+    });
+    assert.deepEqual(onThrow, { hash: innerHash, status: 'UNKNOWN' }, 'error de red tras envío es UNKNOWN con innerHash');
+
+    const onTryLater = await sponsorAndSubmit({ action: 'fund', escrowId: expected.contractId, signedXdr }, {
+      ...baseDeps, sendToRpc: async () => ({ status: 'TRY_AGAIN_LATER', hash: '' }), pollTransaction: async () => 'SUCCESS',
+    });
+    assert.deepEqual(onTryLater, { hash: innerHash, status: 'UNKNOWN' }, 'TRY_AGAIN_LATER es UNKNOWN');
+
+    const onDuplicate = await sponsorAndSubmit({ action: 'fund', escrowId: expected.contractId, signedXdr }, {
+      ...baseDeps, sendToRpc: async () => ({ status: 'DUPLICATE', hash: '' }), pollTransaction: async () => 'SUCCESS',
+    });
+    assert.deepEqual(onDuplicate, { hash: innerHash, status: 'SUCCESS' }, 'DUPLICATE consulta por innerHash');
+  });
 });

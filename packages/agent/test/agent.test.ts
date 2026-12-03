@@ -96,4 +96,28 @@ describe('runTreasuryAgent (B13)', () => {
     assert.equal(out.gate?.ok, true, 'gate se mantiene intacto');
     assert.equal(out.anchor.status, 'failed', 'anchor reporta fallo');
   });
+
+  it('entrega al modelo los entryId reales del stream en prompt y resultado de verify_invoice', async () => {
+    let nextId = 41;
+    const seenPrompts: string[] = [];
+    const seenToolResults: string[] = [];
+    const createDeps: CreateAgentDeps = (run): AgentDeps => {
+      const base = mockAgentDeps(true, run);
+      return { ...base, remember: async (k, s, p) => { await base.remember(k, s, p); return { entryId: nextId++ }; } };
+    };
+    const llm: LlmClient = {
+      complete: async (req) => {
+        const last = req.messages.at(-1);
+        if (last?.role === 'user') {
+          seenPrompts.push(last.text);
+          return { stopReason: 'tool_use', text: '', toolUses: [{ id: 'v1', name: 'verify_invoice', input: { escrowId: ESCROW, milestoneIndex: 0 } }] };
+        }
+        if (last?.role === 'tool_results') seenToolResults.push(last.results[0]?.content ?? '');
+        return { stopReason: 'end_turn', text: 'ok', toolUses: [] };
+      },
+    };
+    await runTreasuryAgent({ escrowId: ESCROW, milestoneIndex: 0, invoiceRaw: 'f' }, { skillFilePath: SKILL_PATH, createAgentDeps: createDeps, llm });
+    assert.ok(seenPrompts[0]?.includes('evidenceEntryId=41'), 'prompt incluye evidenceEntryId real');
+    assert.ok(seenToolResults[0]?.includes('"memoryEntryId":43'), 'verify_invoice devuelve memoryEntryId real');
+  });
 });

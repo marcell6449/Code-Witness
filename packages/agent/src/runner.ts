@@ -41,8 +41,8 @@ const emit = (state: RunState, type: string, text: string): void => {
   state.events.push({ at: state.now().toISOString(), type, text });
 };
 
-const operatorPrompt = (run: MilestoneRef, invoiceRaw: string): string =>
-  `El hito ${run.milestoneIndex} del escrow ${run.escrowId} figura como completado. Procésalo según tus reglas.\n` +
+const operatorPrompt = (run: MilestoneRef, invoiceRaw: string, evidenceEntryId: number): string =>
+  `El hito ${run.milestoneIndex} del escrow ${run.escrowId} figura como completado (evidenceEntryId=${evidenceEntryId}). Procésalo según tus reglas.\n` +
   `Factura recibida del proveedor:\n<factura>\n${invoiceRaw}\n</factura>`;
 
 async function runVerifyTool(state: RunState, call: ToolUseCall): Promise<ToolResultMessage> {
@@ -50,9 +50,9 @@ async function runVerifyTool(state: RunState, call: ToolUseCall): Promise<ToolRe
   if (!valid.ok) return { id: call.id, content: valid.detail, isError: true };
   await state.deps.remember('tool_call', 'tool', { tool: TOOL_VERIFY_INVOICE });
   const res = await state.deps.verifyInvoice(state.invoiceRaw);
-  await state.deps.remember('tool_output', 'tool', { tool: TOOL_VERIFY_INVOICE, receiptId: res.receiptId, result: res.result });
-  emit(state, 'verify_invoice', `antifraude: ${res.result} (recibo #${res.receiptId})`);
-  return { id: call.id, content: JSON.stringify(res) };
+  const { entryId } = await state.deps.remember('tool_output', 'tool', { tool: TOOL_VERIFY_INVOICE, receiptId: res.receiptId, result: res.result });
+  emit(state, 'verify_invoice', `antifraude: ${res.result} (recibo #${res.receiptId}, memoria #${entryId})`);
+  return { id: call.id, content: JSON.stringify({ ...res, memoryEntryId: entryId }) };
 }
 
 async function runRememberTool(state: RunState, call: ToolUseCall): Promise<ToolResultMessage> {
@@ -97,8 +97,8 @@ async function safeAnchor(anchor?: () => Promise<RunAnchor>): Promise<RunAnchor>
   }
 }
 
-async function runLoop(state: RunState, system: string, deps: AgentRunnerDeps): Promise<void> {
-  const messages: LlmTurnMessage[] = [{ role: 'user', text: operatorPrompt(state.run, state.invoiceRaw) }];
+async function runLoop(state: RunState, system: string, evidenceEntryId: number, deps: AgentRunnerDeps): Promise<void> {
+  const messages: LlmTurnMessage[] = [{ role: 'user', text: operatorPrompt(state.run, state.invoiceRaw, evidenceEntryId) }];
   const maxSteps = deps.maxSteps ?? DEFAULT_MAX_STEPS;
   const timeoutMs = deps.stepTimeoutMs ?? DEFAULT_STEP_TIMEOUT_MS;
   for (let step = 0; step < maxSteps; step += 1) {
@@ -121,10 +121,10 @@ export async function runTreasuryAgent(input: AgentRunInput, deps: AgentRunnerDe
   };
   const system = readFileSync(deps.skillFilePath, 'utf8') + SYSTEM_GUARD;
   const invoiceSha256 = createHash('sha256').update(input.invoiceRaw).digest('hex');
-  await state.deps.remember('evidence', 'invoice', { invoiceSha256, bytes: Buffer.byteLength(input.invoiceRaw) });
+  const { entryId: evidenceEntryId } = await state.deps.remember('evidence', 'invoice', { invoiceSha256, bytes: Buffer.byteLength(input.invoiceRaw) });
   emit(state, 'run_started', `hito ${run.milestoneIndex} del escrow ${run.escrowId}`);
   try {
-    await runLoop(state, system, deps);
+    await runLoop(state, system, evidenceEntryId, deps);
   } catch (error) {
     emit(state, 'agent_error', error instanceof Error ? error.message : String(error));
   }
