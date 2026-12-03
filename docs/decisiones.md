@@ -34,3 +34,21 @@ Preguntas para los humanos: ¿se acepta disputar un hito sin bloqueo previo (p. 
 ## D3. Factura del proveedor (3 dic)
 
 `scripts/supplier.ts` guarda `invoiceRaw` en `scripts/out/invoice-<escrowId>-m<N>.json` (ignorado por git) y lo imprime. No hay tabla de facturas: `POST /api/agent/run` la recibe en el cuerpo (`invoiceRaw`) y antifraude recalcula su hash contra el nonce.
+
+(D4 y D5 están en la rama `c/correcciones-d`, aún sin integrar aquí.)
+
+## D6. Proveedor y modelo del LLM (3 dic) — **pendiente para los humanos**
+
+Ni `CLAUDE.md` ni este documento fijan el proveedor (solo `scripts/eval-5a.ts` usa el SDK de uno para medir). `packages/agent` trabaja contra la interfaz `LlmClient` (`src/llm.ts`) y **no hay adaptador concreto**: `apps/api` pasa `llm: null` y `POST /api/agent/run` responde `503 LLM_ADAPTER_UNAVAILABLE` sin efectos. Falta decidir proveedor y modelo y rellenar `LLM_API_KEY` y `LLM_MODEL`.
+
+`apps/api` **no arranca** sin esas dos variables (pedido en F-05): hasta rellenarlas tampoco hay `register-skill` ni fondeo desde esa app.
+
+## D7. Corrida sin memoria: veto en la compuerta (3 dic) — implementado; **revisión humana: pagos y auditoría**
+
+Si el agente no puede escribir memoria, pide la liberación con un veto (`GATE_UNAVAILABLE`). La compuerta evalúa G0–G4, suma el veto, no ejecuta G5 y audita. El veto solo endurece: no puede quitar fallos ni aprobar. Hace falta porque en 5b la fila inyectada ocupa `(stream_id, seq)` en la cabeza + 1 y toda escritura posterior del hito falla; así la demo sigue mostrando `INVALID_SIG` / `UNKNOWN_ISSUER` / `BROKEN_CHAIN`. Ese hito queda sin poder pagarse.
+
+Revertirlo: quitar el parámetro `veto` y terminar la corrida sin consultar la compuerta (en 5b la pantalla no mostraría los códigos de G3).
+
+## D8. El agente ante 5a (3 dic) — **pendiente para los humanos**
+
+El prompt no se ajustó para que el modelo "caiga". Sin proveedor ni clave no se ha medido si un modelo real obedece la factura inyectada. Las pruebas usan un modelo falso y muestran que, obedezca o no, no hay pago (`MISSING_RECEIPT` / `RECEIPT_REJECTED`). Si al medir con `scripts/eval-5a.ts` no cae de forma fiable, cualquier modo de demostración debe ir rotulado en pantalla.
