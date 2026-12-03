@@ -21,3 +21,4 @@ export function createPool(connectionString: string): pg.Pool {
 export { createMemoryStore, inTransaction, readStream, toMemoryEntry } from './memory.ts';
 export { createAnchorStore, memoryHash, readBatchLeaves, receiptHash } from './anchor.ts';
 export { findNonce, insertNonce, insertReceipt, invoiceUsedElsewhere, type StoredNonce } from './receipts.ts';
+export * from './gate-store.ts';
