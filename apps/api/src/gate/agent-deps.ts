@@ -16,6 +16,6 @@ export function createAgentDepsFactory(wiring: AgentWiring): CreateAgentDeps {
   return (run) => ({
     remember: async (kind, source, payload) => ({ entryId: (await wiring.memory.remember(run, kind, source, payload)).entryId }),
     verifyInvoice: async (invoiceRaw) => wiring.verifyInvoice(run, await wiring.skillPolicyHash(), invoiceRaw),
-    requestRelease: (rawIntent) => wiring.gate.requestRelease(run, rawIntent),
+    requestRelease: (rawIntent, veto) => wiring.gate.requestRelease(run, rawIntent, veto),
   });
 }

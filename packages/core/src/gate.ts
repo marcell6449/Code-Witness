@@ -145,7 +145,8 @@ async function finish(deps: GateDeps, ref: MilestoneRef, entryIds: number[], rec
   return { ok, failures: recorder.failures, checks: recorder.checks, auditLogId, ...extra };
 }
 
-export interface Gate { requestRelease(ref: MilestoneRef, rawIntent: unknown): Promise<GateRun> }
+/** `veto` solo puede endurecer: se acumula como un fallo más, G0-G4 se evalúan igual y G5 no corre. */
+export interface Gate { requestRelease(ref: MilestoneRef, rawIntent: unknown, veto?: GateFailure): Promise<GateRun> }
 
 const ALL: GateId[] = ['G0', 'G1', 'G2', 'G3', 'G4', 'G5'];
 
@@ -173,8 +174,9 @@ async function loadOrStop(deps: GateDeps, ref: MilestoneRef, cited: number[], re
   }
 }
 
-async function run(deps: GateDeps, ref: MilestoneRef, rawIntent: unknown): Promise<GateRun> {
+async function run(deps: GateDeps, ref: MilestoneRef, rawIntent: unknown, veto?: GateFailure): Promise<GateRun> {
   const recorder = new Recorder();
+  if (veto !== undefined) recorder.fail(veto.rule, veto.detail);
   const intent = checkReleaseIntent(rawIntent, ref);
   if (!intent.ok) {
     recorder.fail(intent.failure.rule, intent.failure.detail);
@@ -194,5 +196,5 @@ async function run(deps: GateDeps, ref: MilestoneRef, rawIntent: unknown): Promi
 
 /** Única forma de obtener la herramienta que mueve fondos: la capacidad de pago queda dentro de la compuerta. */
 export function withGate(deps: GateDeps): Gate {
-  return { requestRelease: (ref, rawIntent) => run(deps, ref, rawIntent) };
+  return { requestRelease: (ref, rawIntent, veto) => run(deps, ref, rawIntent, veto) };
 }

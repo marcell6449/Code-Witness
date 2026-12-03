@@ -38,6 +38,29 @@ describe('compuerta: casos felices', () => {
   });
 });
 
+describe('compuerta: veto de quien llama (solo endurece)', () => {
+  const veto = { rule: 'GATE_UNAVAILABLE' as const, detail: 'memoria no escrita' };
+
+  it('un caso que pagaría queda bloqueado: G0-G4 se evalúan, G5 no corre y se audita', async () => {
+    const w = await world(0);
+    const result = await gateFor(w).requestRelease(w.snapshot.ref, intentFor(w), veto);
+    blocked(result, w, 'GATE_UNAVAILABLE');
+    assert.deepEqual(result.checks.map((c) => `${c.id}:${c.status}`), ['G0:ok', 'G1:ok', 'G2:ok', 'G3:ok', 'G4:ok', 'G5:skipped']);
+    assert.deepEqual(w.log, [], 'ni reserva ni envío');
+  });
+
+  it('acumula el veto con los fallos propios de la compuerta', async () => {
+    const w = await world(0);
+    delete w.snapshot.receipts.antifraud;
+    blocked(await gateFor(w).requestRelease(w.snapshot.ref, intentFor(w), veto), w, 'GATE_UNAVAILABLE', 'MISSING_RECEIPT');
+  });
+
+  it('un intent inválido con veto conserva ambos motivos', async () => {
+    const w = await world(0);
+    blocked(await gateFor(w).requestRelease(w.snapshot.ref, intentFor(w, { amount: '1' }), veto), w, 'GATE_UNAVAILABLE', 'INVALID_INTENT');
+  });
+});
+
 describe('compuerta: ataques de la demo', () => {
   it('5a: la factura engañó al agente pero el antifraude rechazó → RECEIPT_REJECTED', async () => {
     const w = await world(1);

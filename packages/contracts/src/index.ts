@@ -1,7 +1,7 @@
 // Contratos A <-> B. No se cambian sin avisar a la otra persona.
 // Formatos: JSON; montos string con 7 decimales; hashes y nonces hex de 64;
 // XDR y firmas base64; fechas ISO 8601 UTC; CORS solo http://localhost:3000.
-import type { Distribution, GateResult, MemoryKind, MemorySource, MilestoneRef, ReceiptPayload, ReceiptResult } from '@code-witness/core';
+import type { Distribution, GateFailure, GateResult,MemoryKind, MemorySource, MilestoneRef, ReceiptPayload, ReceiptResult } from '@code-witness/core';
 
 export type { AgentReleaseIntent, GateFailure, GateResult, MemoryKind, MemorySource, MilestoneRef, ReceiptPayload, ReceiptResult } from '@code-witness/core';
 export type {
@@ -35,11 +35,12 @@ export type RunGate = GateResult & { checks: GateCheck[]; releaseTxHash?: string
  *   modelo o persona), nunca el modelo; se guarda dentro del payload, que no puede traer su propio `source`.
  * - requestRelease: recibe la salida cruda del modelo. Esquema estricto (INVALID_INTENT) y mismo escrow e
  *   hito que `run` (INTENT_MISMATCH); el rechazo queda en audit_logs como cualquier bloqueo.
+ *   `veto` (opcional) solo puede endurecer: se acumula como un fallo más, G0-G4 se evalúan y G5 no corre.
  */
 export interface AgentDeps {
   remember(kind: MemoryKind, source: MemorySource, payload: Record<string, unknown>): Promise<{ entryId: number }>;
   verifyInvoice(invoiceRaw: string): Promise<{ receiptId: number; result: ReceiptResult; reasons: string[] }>;
-  requestRelease(rawIntent: unknown): Promise<RunGate>;
+  requestRelease(rawIntent: unknown, veto?: GateFailure): Promise<RunGate>;
 }
 export type CreateAgentDeps = (run: MilestoneRef) => AgentDeps;
 
@@ -48,6 +49,10 @@ export type RunAnchor =
   | { status: 'confirmed'; merkleRoot: string; txHash: string }
   | { status: 'nothing_to_anchor' }
   | { status: 'failed'; code: string; message: string };
+/** Línea del log del agente que muestra la UI. */
+export interface RunEvent { at: string; type: string; text: string }
+/** Parada de la corrida por una regla del agente (no de la compuerta). `code` es estable. */
+export interface RunStop { code: string; message: string }
 type Submitted = { hash: string; status: 'SUCCESS' | 'FAILED' | 'UNKNOWN' };
 
 /** apps/api (:4001). owner indica quien lo implementa. */
@@ -59,7 +64,7 @@ export interface ApiContract {
   'POST /api/milestones/register-nonce': { owner: 'A'; in: MilestoneRef; out: { nonce: string; invoiceHash: string } };
   'GET /api/escrows/human-approval/challenge': { owner: 'A'; in: MilestoneRef; out: { payload: ReceiptPayload; canonical: string } };
   'POST /api/escrows/human-approval': { owner: 'A'; in: { canonical: string; signature: string; controlPubkey: string; signedXdr: string }; out: Submitted & { receiptId: number } };
-  'POST /api/agent/run': { owner: 'B'; in: MilestoneRef & { invoiceRaw: string }; out: { events: { at: string; type: string; text: string }[]; gate: RunGate | null; anchor: RunAnchor } };
+  'POST /api/agent/run': { owner: 'B'; in: MilestoneRef & { invoiceRaw: string }; out: { events: RunEvent[]; gate: RunGate | null; anchor: RunAnchor; stop?: RunStop } };
   'POST /api/escrows/dispute': { owner: 'B'; in: MilestoneRef; out: { hash: string; reason: string } };
   'GET /api/witness/:escrowId': { owner: 'A'; in: { escrowId: string }; out: { escrow: EscrowView; policy: unknown; memories: unknown[]; receipts: unknown[]; audits: unknown[]; anchors: unknown[] } };
   'GET /api/witness/:escrowId/proof/:globalSeq': { owner: 'A'; in: { escrowId: string; globalSeq: number }; out: { leafIndex: number; treeSize: number; siblings: string[]; root: string; txHash: string } };

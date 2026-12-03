@@ -55,8 +55,9 @@ export const mockAgentDeps = (approve: boolean, run: MilestoneRef = { escrowId: 
     return { entryId: 1 };
   },
   verifyInvoice: async () => ({ receiptId: 1, result: approve ? 'approved' : 'rejected', reasons: approve ? [] : ['mock'] }),
-  requestRelease: async (rawIntent) => {
+  requestRelease: async (rawIntent, veto) => {
     const intent = checkReleaseIntent(rawIntent, run);
-    return intent.ok ? gate(approve) : blocked(intent.failure);
+    if (!intent.ok) return blocked(intent.failure);
+    return veto === undefined ? gate(approve) : blocked(veto);
   },
 });
