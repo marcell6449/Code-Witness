@@ -1,6 +1,7 @@
 'use client';
 import { WebConfigError, webConfigFromBuild, type WebConfig } from '../lib/config.ts';
 import { Providers } from './providers.tsx';
+import { ToolsBar } from './tools-bar.tsx';
 import { TreasuryPanel } from './treasury-panel.tsx';
 
 function loadConfig(): WebConfig | WebConfigError {
@@ -16,11 +17,8 @@ export default function Home() {
   const config = loadConfig();
   return (
     <main>
-      <header className="bar">
-        <strong>Code Witness</strong>
-        <span>Red: Stellar testnet</span>
-        <a href="https://docs.cavos.xyz/docs/stellar" target="_blank" rel="noreferrer">Wallet por Cavos</a>
-      </header>
+      {/* Next.js solo incrusta NEXT_PUBLIC_* leídas con el nombre literal. */}
+      <ToolsBar contractId={process.env.NEXT_PUBLIC_ESCROW_CONTRACT_ID} />
       {config instanceof WebConfigError
         ? <p className="error" role="alert">Configuración incompleta. {config.message}</p>
         : <Providers config={config}><TreasuryPanel config={config} /></Providers>}

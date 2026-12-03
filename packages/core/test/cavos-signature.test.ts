@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import { Keypair } from '@stellar/stellar-sdk';
 import { CAVOS_MESSAGE_PREFIX, prefixedMessageBytes, verifyCavosSignature } from '../src/index.ts';
+import { parseCavosFixture, type CavosFixture } from './cavos-fixture.ts';
 
 /** Fixture que descarga la tarjeta signMessage de B04 (apps/web/src/lib/sign-fixture.ts). */
 const REAL_FIXTURE = new URL('./fixtures/cavos-sign-message.json', import.meta.url);
@@ -62,13 +63,7 @@ describe('verifyCavosSignature con firma sintética', () => {
   });
 });
 
-interface RealFixture { message: string; publicKey: string; signatureBase64: string; horizon: { signers: { key: string; weight: number }[] } }
-
-function readRealFixture(): RealFixture {
-  const value: unknown = JSON.parse(readFileSync(REAL_FIXTURE, 'utf8'));
-  assert.ok(value !== null && typeof value === 'object', 'el fixture debe ser un objeto JSON');
-  return value as RealFixture;
-}
+const readRealFixture = (): CavosFixture => parseCavosFixture(JSON.parse(readFileSync(REAL_FIXTURE, 'utf8')));
 
 const PENDING = existsSync(REAL_FIXTURE) ? false : 'falta test/fixtures/cavos-sign-message.json (firma real de B04)';
 
@@ -84,6 +79,17 @@ describe('verifyCavosSignature con la firma real de Cavos (B04)', () => {
     const fixture = readRealFixture();
     const signer = fixture.horizon.signers.find((s) => s.key === fixture.publicKey);
     assert.ok(signer && signer.weight > 0, 'G0 exige peso > 0 para control_pubkey');
+  });
+
+  it('el prefijo que calculó @cavos/kit en el navegador es idéntico a la copia de core', { skip: PENDING }, () => {
+    const fixture = readRealFixture();
+    const core = Buffer.from(prefixedMessageBytes(utf8(fixture.message))).toString('base64');
+    assert.equal(fixture.prefixedMessageBase64, core, 'cavos-prefix.ts debe seguir siendo copia fiel del kit 0.6.1');
+  });
+
+  it('los bytes firmados son el UTF-8 del mensaje', { skip: PENDING }, () => {
+    const fixture = readRealFixture();
+    assert.equal(fixture.messageUtf8Base64, Buffer.from(utf8(fixture.message)).toString('base64'), 'mensaje en UTF-8');
   });
 
   it('la firma real no verifica sobre otro mensaje', { skip: PENDING }, () => {
