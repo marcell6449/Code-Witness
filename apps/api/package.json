@@ -9,6 +9,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
+    "@code-witness/agent": "workspace:*",
     "@code-witness/contracts": "workspace:*",
     "@code-witness/core": "workspace:*",
     "@code-witness/db": "workspace:*",

@@ -1,3 +1,5 @@
+export { agentRoutes } from './agent/routes.ts';
+export { disputeRoutes, DisputeError, type DisputeDeps } from './tw/dispute.ts';
 export { twRoutes, type TwRoutesDeps } from './tw/routes.ts';
 export { sponsorRoutes } from './sponsor/routes.ts';
 export { createSponsorDeps, type SponsorEnvConfig } from './sponsor/rpc.ts';
