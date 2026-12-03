@@ -6,7 +6,10 @@ import { Address, Keypair, Networks, Transaction, TransactionBuilder, xdr } from
 const CONTRACT_ID = /^C[A-Z2-7]{55}$/;
 const HEX64 = /^[0-9a-f]{64}$/i;
 const MAX_REASON_LENGTH = 500;
-const MAX_FEE_STROOPS = 2_010_000n;
+const MAX_INCLUSION_FEE_STROOPS = 10_000n;
+const MAX_RESOURCE_FEE_STROOPS = 2_000_000n;
+const MAX_LIFETIME_SECONDS = 330n;
+const SOROBAN_EXT = 1;
 
 export class DisputeError extends Error {
   constructor(readonly code: string, readonly status: number, message: string) { super(message); }
@@ -16,6 +19,7 @@ export interface DisputeDeps {
   tw: Tw;
   signerKey: Keypair;
   anchorForDispute: (ref: MilestoneRef) => Promise<{ alertId: string; merkleRoot: string }>;
+  nowSeconds?: () => number;
 }
 
 function parseBody(body: unknown): MilestoneRef {
@@ -50,11 +54,25 @@ function parseV1Envelope(unsignedXdr: string): Transaction {
   }
 }
 
-function assertDisputeHeader(tx: Transaction, signerPubkey: string): void {
+function assertDisputeHeader(tx: Transaction, signerPubkey: string, nowSeconds: number): void {
   const body = tx.toEnvelope().v1().tx();
   if (tx.signatures.length > 0 || tx.source !== signerPubkey) throw new DisputeError('INVALID_DISPUTE_XDR', 502, 'origen o firmas inválidas');
   if (body.memo().switch().name !== 'memoNone') throw new DisputeError('INVALID_DISPUTE_XDR', 502, 'no se admite memo en disputa');
-  if (BigInt(tx.fee) > MAX_FEE_STROOPS) throw new DisputeError('INVALID_DISPUTE_XDR', 502, 'comisión sobre el tope');
+  const cond = body.cond();
+  if (cond.switch().name !== 'precondTime') throw new DisputeError('INVALID_DISPUTE_XDR', 502, 'precondición de tiempo obligatoria');
+  const bounds = cond.timeBounds();
+  const now = BigInt(nowSeconds);
+  const maxTime = BigInt(bounds.maxTime().toString());
+  if (BigInt(bounds.minTime().toString()) !== 0n || maxTime <= now || maxTime > now + MAX_LIFETIME_SECONDS) {
+    throw new DisputeError('INVALID_DISPUTE_XDR', 502, 'ventana de tiempo inválida o vencida');
+  }
+  const ext = body.ext();
+  if (ext.switch() !== SOROBAN_EXT) throw new DisputeError('INVALID_DISPUTE_XDR', 502, 'falta sorobanData');
+  const resourceFee = BigInt(ext.sorobanData().resourceFee().toString());
+  const fee = BigInt(tx.fee);
+  if (resourceFee < 0n || resourceFee > MAX_RESOURCE_FEE_STROOPS || fee < resourceFee || fee - resourceFee > MAX_INCLUSION_FEE_STROOPS) {
+    throw new DisputeError('INVALID_DISPUTE_XDR', 502, 'comisión o resourceFee sobre el tope');
+  }
 }
 
 function expectedDisputeArgs(signer: string, milestoneIndex: number, reason: string): xdr.ScVal[] {
@@ -65,12 +83,10 @@ function expectedDisputeArgs(signer: string, milestoneIndex: number, reason: str
   ];
 }
 
-function assertDisputeAuth(auth: xdr.SorobanAuthorizationEntry[], expectedRoot: xdr.InvokeContractArgs, signer: string): void {
+function assertDisputeAuth(auth: xdr.SorobanAuthorizationEntry[], expectedRoot: xdr.InvokeContractArgs): void {
   const [entry, ...extra] = auth;
   if (!entry || extra.length > 0) throw new DisputeError('INVALID_DISPUTE_XDR', 502, 'se exige exactamente una autorización');
-  const cred = entry.credentials();
-  const validCred = cred.switch().name === 'sorobanCredentialsSourceAccount'
-    || (cred.switch().name === 'sorobanCredentialsAddress' && Address.fromScAddress(cred.address().address()).toString() === signer);
+  const validCred = entry.credentials().switch().name === 'sorobanCredentialsSourceAccount';
   const root = entry.rootInvocation();
   const rootFn = root.function();
   const sameRoot = rootFn.switch().name === 'sorobanAuthorizedFunctionTypeContractFn'
@@ -80,9 +96,9 @@ function assertDisputeAuth(auth: xdr.SorobanAuthorizationEntry[], expectedRoot: 
   }
 }
 
-function signDisputeXdr(unsignedXdr: string, signer: Keypair, contractId: string, milestoneIndex: number, reason: string): string {
+function signDisputeXdr(unsignedXdr: string, signer: Keypair, contractId: string, milestoneIndex: number, reason: string, nowSeconds: number): string {
   const tx = parseV1Envelope(unsignedXdr);
-  assertDisputeHeader(tx, signer.publicKey());
+  assertDisputeHeader(tx, signer.publicKey(), nowSeconds);
   const [op, ...rest] = tx.operations;
   if (!op || rest.length > 0 || op.type !== 'invokeHostFunction' || op.source || op.func.switch().name !== 'hostFunctionTypeInvokeContract') {
     throw new DisputeError('INVALID_DISPUTE_XDR', 502, 'operación de disputa inesperada');
@@ -93,7 +109,7 @@ function signDisputeXdr(unsignedXdr: string, signer: Keypair, contractId: string
   if (Address.fromScAddress(ic.contractAddress()).toString() !== contractId || ic.functionName().toString() !== 'dispute_milestones' || !sameArgs) {
     throw new DisputeError('INVALID_DISPUTE_XDR', 502, 'contrato, función o argumentos distintos de dispute_milestones');
   }
-  assertDisputeAuth(op.auth ?? [], ic, signer.publicKey());
+  assertDisputeAuth(op.auth ?? [], ic);
   tx.sign(signer);
   return tx.toXDR();
 }
@@ -111,7 +127,8 @@ async function openDispute(ref: MilestoneRef, deps: DisputeDeps, inFlight: Set<s
     const { alertId, merkleRoot } = await deps.anchorForDispute(ref);
     const reason = formatDisputeReason(alertId, merkleRoot);
     const built = await deps.tw.buildDispute(ref.escrowId, ref.milestoneIndex, deps.signerKey.publicKey(), reason);
-    const signed = signDisputeXdr(built.unsignedXdr, deps.signerKey, ref.escrowId, ref.milestoneIndex, reason);
+    const now = deps.nowSeconds ?? (() => Math.floor(Date.now() / 1000));
+    const signed = signDisputeXdr(built.unsignedXdr, deps.signerKey, ref.escrowId, ref.milestoneIndex, reason, now());
     const outcome = await deps.tw.submit(signed);
     if (outcome.status !== 'SUCCESS') throw new DisputeError('DISPUTE_NOT_CONFIRMED', 502, `estado ${outcome.status} (${outcome.hash})`);
     return { hash: outcome.hash, reason };

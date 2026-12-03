@@ -24,8 +24,9 @@ async function problem(response: Response): Promise<TwError> {
 
 export function caller(config: TwConfig): Call {
   const send = config.fetch ?? fetch;
+  const baseUrl = config.baseUrl.replace(/\/+$/, '');
   return async (path, body) => {
-    const response = await send(config.baseUrl + path, {
+    const response = await send(baseUrl + path, {
       method: body ? 'POST' : 'GET',
       headers: { 'x-api-key': config.apiKey, 'content-type': 'application/json' },
       signal: AbortSignal.timeout(config.timeoutMs ?? DEFAULT_TIMEOUT_MS),

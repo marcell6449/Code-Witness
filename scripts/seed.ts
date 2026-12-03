@@ -62,7 +62,7 @@ async function submit(horizon: Horizon.Server, source: ResolvedKey, signers: Key
 
 async function fundSponsor(horizon: Horizon.Server, sponsor: ResolvedKey, log: Logger): Promise<void> {
   if (await accountExists(horizon, sponsor.publicKey)) return;
-  const response = await fetch(`${FRIENDBOT_URL}?addr=${encodeURIComponent(sponsor.publicKey)}`);
+  const response = await fetch(`${FRIENDBOT_URL}?addr=${encodeURIComponent(sponsor.publicKey)}`, { signal: AbortSignal.timeout(30_000) });
   if (!response.ok) throw new Error(`Friendbot respondió ${response.status} para ${sponsor.spec.name}`);
   log('info', 'ACCOUNT_FUNDED', { role: sponsor.spec.name, account: sponsor.publicKey });
 }

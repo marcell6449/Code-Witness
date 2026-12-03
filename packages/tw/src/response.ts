@@ -33,6 +33,14 @@ const positiveInt = (value: unknown, path: string): number => (typeof value === 
 const flag = (value: unknown, path: string): boolean => (typeof value === 'boolean' ? value : malformed(path));
 const texts = (value: unknown, path: string): string[] => list(value, path).map((item, i) => text(item, `${path}[${i}]`));
 
+function usdcAmount(value: unknown, path: string): string {
+  const n = numeric(value, path);
+  if (n < 0) malformed(path);
+  const fixed = n.toFixed(7);
+  if (Math.abs(n - Number(fixed)) > 1e-12) malformed(path);
+  try { return formatUsdc(fixed); } catch { malformed(path); }
+}
+
 const ARRAY_ROLES = ['approvers', 'serviceProviders', 'releaseSigners', 'disputeResolvers'] as const;
 const STRING_ROLES = ['admin', 'platform'] as const;
 
@@ -51,7 +59,7 @@ function milestone(value: unknown, index: number): MilestoneView {
   const dispute = record(source['dispute'], `${path}.dispute`);
   return {
     index,
-    amount: formatUsdc(numeric(source['amount'], `${path}.amount`)),
+    amount: usdcAmount(source['amount'], `${path}.amount`),
     receiver: text(source['receiver'], `${path}.receiver`),
     status: text(source['status'], `${path}.status`),
     evidence: text(source['evidence'], `${path}.evidence`),
@@ -67,7 +75,7 @@ function balanceOf(balances: unknown, contractId: string): string {
   const rows = list(balances, 'balances').map((row) => record(row, 'balances[]'));
   const found = rows.find((row) => row['address'] === contractId);
   if (!found) malformed('balances.address');
-  return formatUsdc(numeric(found['balance'], 'balances.balance'));
+  return usdcAmount(found['balance'], 'balances.balance');
 }
 
 export function escrowView(escrow: unknown, balances: unknown, contractId: string): EscrowView {

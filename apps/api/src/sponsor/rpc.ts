@@ -24,7 +24,8 @@ export interface SponsorEnvConfig {
 }
 
 async function fetchRawEscrow(baseUrl: string, apiKey: string, escrowId: string): Promise<unknown> {
-  const res = await fetch(`${baseUrl}/escrow/multi-release/v2/${encodeURIComponent(escrowId)}`, {
+  const cleanBase = baseUrl.replace(/\/+$/, '');
+  const res = await fetch(`${cleanBase}/escrow/multi-release/v2/${encodeURIComponent(escrowId)}`, {
     headers: { 'x-api-key': apiKey },
     signal: AbortSignal.timeout(20_000),
   });
@@ -64,7 +65,8 @@ async function loadExpected(cfg: SponsorEnvConfig, server: rpc.Server, req: Spon
 }
 
 async function readChain(expected: XdrExpected): Promise<ChainState> {
-  const res = await fetch(`${expected.horizonUrl}/accounts/${encodeURIComponent(expected.treasury)}`, { signal: AbortSignal.timeout(15_000) });
+  const cleanHorizon = expected.horizonUrl.replace(/\/+$/, '');
+  const res = await fetch(`${cleanHorizon}/accounts/${encodeURIComponent(expected.treasury)}`, { signal: AbortSignal.timeout(15_000) });
   if (!res.ok) throw new SponsorError('XDR_REJECTED', `Horizon respondió ${res.status}`);
   const body = (await res.json()) as { sequence?: unknown };
   if (typeof body.sequence !== 'string' || !/^\d+$/.test(body.sequence)) throw new SponsorError('XDR_REJECTED', 'secuencia inválida');

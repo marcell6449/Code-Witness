@@ -83,6 +83,7 @@ describe('rutas agent/run y escrows/dispute (B13)', () => {
     };
     await app.register(disputeRoutes({
       tw, signerKey,
+      nowSeconds: () => 1_796_243_600,
       anchorForDispute: async () => ({ alertId: 'alert-42', merkleRoot: 'bb'.repeat(32) }),
     }));
     const res = await app.inject({ method: 'POST', url: '/api/escrows/dispute', payload: { escrowId: data.contractId, milestoneIndex: 1 } });

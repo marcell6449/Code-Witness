@@ -27,7 +27,11 @@ const u32 = (value: unknown, path: string): number => {
 };
 
 const safeAmount = (value: unknown, path: string): string => {
-  try { return formatUsdc(num(value, path)); } catch { throw new SponsorError('XDR_REJECTED', `${path} monto inválido`); }
+  const n = num(value, path);
+  if (n < 0) throw new SponsorError('XDR_REJECTED', `${path} monto negativo`);
+  const fixed = n.toFixed(7);
+  if (Math.abs(n - Number(fixed)) > 1e-12) throw new SponsorError('XDR_REJECTED', `${path} precisión inválida`);
+  try { return formatUsdc(fixed); } catch { throw new SponsorError('XDR_REJECTED', `${path} monto inválido`); }
 };
 
 const bool = (value: unknown, path: string): boolean => {

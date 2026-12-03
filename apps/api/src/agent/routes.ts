@@ -30,7 +30,7 @@ function parseRunBody(body: unknown): { escrowId: string; milestoneIndex: number
 
 function mapError(error: unknown): { status: number; body: ApiError } {
   if (error instanceof AgentInputError) return { status: 400, body: { error: { code: error.code, message: error.message } } };
-  return { status: 500, body: { error: { code: 'AGENT_RUN_FAILED', message: error instanceof Error ? error.message : String(error) } } };
+  return { status: 500, body: { error: { code: 'AGENT_RUN_FAILED', message: 'error interno al ejecutar el agente' } } };
 }
 
 export function agentRoutes(deps: AgentRunnerDeps): FastifyPluginAsync {

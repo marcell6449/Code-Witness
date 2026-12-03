@@ -42,6 +42,13 @@ describe('getEscrow', () => {
     assert.equal(view.milestones[2]?.approvedBy.length, 1, 'aprobación 1 de 2');
   });
 
+  it('acepta saldos residuales de 1 stroop (1e-7) sin fallar por notación científica', async () => {
+    const tiny = [{ address: ESCROW.contractId, balance: 0.0000001 }];
+    const { tw } = client((url) => ({ body: url.includes('escrow-balances') ? tiny : ESCROW }));
+    const view = await tw.getEscrow(ESCROW.contractId);
+    assert.equal(view.balance, '0.0000001', '1 stroop formateado con 7 decimales');
+  });
+
   it('falla si falta un campo del hito', async () => {
     const broken = { ...ESCROW, milestones: [{ ...ESCROW.milestones[0], released: undefined }] };
     await assert.rejects(reads(broken).tw.getEscrow(ESCROW.contractId), /released/, 'respuesta mal formada');

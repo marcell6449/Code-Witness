@@ -2,6 +2,7 @@
 // Uso: pnpm exec tsx scripts/deploy-escrow.ts [--treasury G...] [--write-env]
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
 import { createTwOps } from '@code-witness/tw';
 import { Keypair } from '@stellar/stellar-sdk';
 import { buildDeployPlan, deployTotal, parseDemoScale } from './lib/deploy-plan.ts';
@@ -20,17 +21,16 @@ function required(name: string): string {
   return value;
 }
 
-function treasuryArg(): string {
-  const index = process.argv.indexOf('--treasury');
-  const fromArg = index !== -1 ? process.argv[index + 1]?.trim() : undefined;
-  return fromArg || required('TREASURY_CAVOS_PUBKEY');
+function cliArgs(): { treasury: string; writeEnv: boolean } {
+  const { values } = parseArgs({ options: { treasury: { type: 'string' }, 'write-env': { type: 'boolean', default: false } } });
+  return { treasury: values.treasury?.trim() || required('TREASURY_CAVOS_PUBKEY'), writeEnv: Boolean(values['write-env']) };
 }
 
 function updateEscrowEnv(contractId: string, treasury: string, log: Logger): void {
   const targets: Array<[string, Record<string, string>]> = [
     ['apps/api/.env', { ESCROW_CONTRACT_ID: contractId }],
     ['apps/web/.env.local', { NEXT_PUBLIC_ESCROW_CONTRACT_ID: contractId }],
-    ['scripts/.env', { TREASURY_CAVOS_PUBKEY: treasury }],
+    ['scripts/.env', { TREASURY_CAVOS_PUBKEY: treasury, ESCROW_CONTRACT_ID: contractId }],
   ];
   for (const [rel, entries] of targets) {
     const file = fileURLToPath(new URL(rel, root));
@@ -43,7 +43,7 @@ function updateEscrowEnv(contractId: string, treasury: string, log: Logger): voi
 async function main(): Promise<void> {
   const log = createLogger('deploy-escrow');
   const scale = parseDemoScale(process.env['DEMO_SCALE']);
-  const treasury = treasuryArg();
+  const { treasury, writeEnv } = cliArgs();
   const admin = Keypair.fromSecret(required('ADMIN_SECRET_KEY'));
   const accounts = {
     admin: admin.publicKey(), agent: required('AGENT_PUBKEY'), treasury,
@@ -60,7 +60,7 @@ async function main(): Promise<void> {
   if (outcome.status !== 'SUCCESS' || contractId !== built.contractId || !/^C[A-Z2-7]{55}$/.test(contractId)) {
     throw new Error(`deploy en estado ${outcome.status} o contractId inesperado; revisar ${outcome.hash}`);
   }
-  if (process.argv.includes('--write-env')) updateEscrowEnv(contractId, treasury, log);
+  if (writeEnv) updateEscrowEnv(contractId, treasury, log);
 }
 
 main().catch((error: unknown) => {

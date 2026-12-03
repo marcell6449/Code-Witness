@@ -37,10 +37,16 @@ function context(log: Logger): Ctx {
   };
 }
 
-async function send(ctx: Ctx, step: string, built: Promise<{ unsignedXdr: string }>, signer: Keypair, contractId: string): Promise<void> {
-  const outcome = await ctx.tw.submit(signChecked((await built).unsignedXdr, signer, contractId));
+async function send(ctx: Ctx, step: string, built: Promise<{ unsignedXdr: string }>, signer: Keypair, contractId: string, expectedFn?: string): Promise<void> {
+  const outcome = await ctx.tw.submit(signChecked((await built).unsignedXdr, signer, contractId, expectedFn));
   ctx.log(outcome.status === 'SUCCESS' ? 'info' : 'error', 'STEP', { step, status: outcome.status, tx: `${EXPLORER}/tx/${outcome.hash}` });
   if (outcome.status !== 'SUCCESS') throw new RehearsalError('TX_NOT_CONFIRMED', `${step}: ${outcome.status}; consultar ${outcome.hash} antes de cualquier otra acción`);
+}
+
+async function waitForIndexer(ctx: Ctx, contractId: string): Promise<void> {
+  for (let i = 0; i < 6; i++) {
+    try { await ctx.tw.getEscrow(contractId); return; } catch { await new Promise((r) => setTimeout(r, 2_000)); }
+  }
 }
 
 async function deploy(ctx: Ctx, engagementId: string): Promise<string> {
@@ -51,6 +57,7 @@ async function deploy(ctx: Ctx, engagementId: string): Promise<string> {
   const contractId = outcome.contractId ?? built.contractId;
   ctx.log(outcome.status === 'SUCCESS' ? 'info' : 'error', 'STEP', { step: 'deploy', status: outcome.status, contract: `${EXPLORER}/contract/${contractId}`, tx: `${EXPLORER}/tx/${outcome.hash}` });
   if (outcome.status !== 'SUCCESS' || contractId !== built.contractId) throw new RehearsalError('TX_NOT_CONFIRMED', `deploy: ${outcome.status}; consultar ${outcome.hash}`);
+  if (outcome.contractId === null) await waitForIndexer(ctx, contractId);
   return contractId;
 }
 
@@ -61,9 +68,9 @@ async function markCompleted(ctx: Ctx, contractId: string, engagementId: string)
 
 async function disputeAndResolve(ctx: Ctx, contractId: string): Promise<void> {
   const { treasury, auditor, supplier } = ctx.keys;
-  await send(ctx, 'dispute-milestones', ctx.tw.buildDispute(contractId, DISPUTED_INDEX, treasury.publicKey(), 'ensayo|disputa del hito 2'), treasury, contractId);
+  await send(ctx, 'dispute-milestones', ctx.tw.buildDispute(contractId, DISPUTED_INDEX, treasury.publicKey(), 'ensayo|disputa del hito 2'), treasury, contractId, 'dispute_milestones');
   const distributions = disputeSplit(REHEARSAL_AMOUNTS[DISPUTED_INDEX], supplier.publicKey(), treasury.publicKey());
-  const signer = { publicKey: auditor.publicKey(), sign: (xdr: string) => signChecked(xdr, auditor, contractId) };
+  const signer = { publicKey: auditor.publicKey(), sign: (xdr: string) => signChecked(xdr, auditor, contractId, 'resolve_dispute') };
   const outcome = await resolveDispute({ escrowId: contractId, milestoneIndex: DISPUTED_INDEX, distributions },
     { tw: ctx.tw, signer, feeAccount: TW_PROTOCOL_FEE_ACCOUNT, nowSeconds: () => Math.floor(Date.now() / 1000) });
   ctx.log(outcome.status === 'SUCCESS' ? 'info' : 'error', 'STEP', { step: 'resolve-dispute', status: outcome.status, tx: `${EXPLORER}/tx/${outcome.hash}` });
@@ -87,11 +94,11 @@ async function main(log: Logger): Promise<void> {
   const engagementId = `ensayo-${Date.now()}`;
   const contractId = await deploy(ctx, engagementId);
   const { agent, treasury } = ctx.keys;
-  await send(ctx, 'fund', ctx.ops.buildFund(contractId, treasury.publicKey(), rehearsalTotal()), treasury, contractId);
+  await send(ctx, 'fund', ctx.ops.buildFund(contractId, treasury.publicKey(), rehearsalTotal()), treasury, contractId, 'fund_escrow');
   await markCompleted(ctx, contractId, engagementId);
   await send(ctx, 'approve-and-release hito 1 (1/1)', ctx.tw.buildApproveAndRelease(contractId, RELEASED_INDEX, agent.publicKey()), agent, contractId);
   await disputeAndResolve(ctx, contractId);
-  await send(ctx, 'approve-milestones hito 3 (1/2)', ctx.ops.buildApprove(contractId, treasury.publicKey(), [HIGH_VALUE_INDEX]), treasury, contractId);
+  await send(ctx, 'approve-milestones hito 3 (1/2)', ctx.ops.buildApprove(contractId, treasury.publicKey(), [HIGH_VALUE_INDEX]), treasury, contractId, 'approve_milestones');
   await send(ctx, 'approve-and-release hito 3 (2/2)', ctx.tw.buildApproveAndRelease(contractId, HIGH_VALUE_INDEX, agent.publicKey()), agent, contractId);
   await checkFinal(ctx, contractId);
   log('info', 'REHEARSAL_DONE', { contract: `${EXPLORER}/contract/${contractId}` });

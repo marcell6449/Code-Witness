@@ -1,6 +1,7 @@
 // Script del proveedor (B13 / CLAUDE.md §5): corre fuera de apps/api con SUPPLIER_SECRET_KEY.
 // Uso: pnpm exec tsx scripts/supplier.ts --escrow C... --milestone 0 [--invoice-file ruta.json]
 import { existsSync, readFileSync } from 'node:fs';
+import { parseArgs } from 'node:util';
 import { createTw, createTwOps } from '@code-witness/tw';
 import { Keypair } from '@stellar/stellar-sdk';
 import { parseDemoScale } from './lib/deploy-plan.ts';
@@ -17,9 +18,9 @@ function required(name: string): string {
   return value;
 }
 
-function flag(name: string): string | undefined {
-  const idx = process.argv.indexOf(name);
-  return idx !== -1 ? process.argv[idx + 1]?.trim() : undefined;
+function cliFlags(): { escrow?: string; milestone: number; invoiceFile?: string } {
+  const { values } = parseArgs({ options: { escrow: { type: 'string' }, milestone: { type: 'string', default: '0' }, 'invoice-file': { type: 'string' } } });
+  return { escrow: values.escrow?.trim(), milestone: Number(values.milestone), invoiceFile: values['invoice-file']?.trim() };
 }
 
 function defaultInvoice(escrowId: string, milestoneIndex: number, supplier: string): string {
@@ -39,12 +40,12 @@ async function postRegisterNonce(apiUrl: string, escrowId: string, milestoneInde
 
 async function main(): Promise<void> {
   const log = createLogger('supplier');
+  const args = cliFlags();
   const apiUrl = required('API_URL');
-  const escrowId = flag('--escrow') ?? required('ESCROW_CONTRACT_ID');
-  const milestoneIndex = Number(flag('--milestone') ?? '0');
+  const escrowId = args.escrow ?? required('ESCROW_CONTRACT_ID');
+  const milestoneIndex = args.milestone;
   const supplierKey = Keypair.fromSecret(required('SUPPLIER_SECRET_KEY'));
-  const file = flag('--invoice-file');
-  const invoiceRaw = file ? readFileSync(file, 'utf8') : defaultInvoice(escrowId, milestoneIndex, supplierKey.publicKey());
+  const invoiceRaw = args.invoiceFile ? readFileSync(args.invoiceFile, 'utf8') : defaultInvoice(escrowId, milestoneIndex, supplierKey.publicKey());
   const cfg = { baseUrl: required('TW_BASE_URL'), apiKey: required('TW_API_KEY') };
   const [tw, ops] = [createTw(cfg), createTwOps(cfg)];
   const out = await submitSupplierInvoice({ escrowId, milestoneIndex, invoiceRaw }, {

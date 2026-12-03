@@ -49,7 +49,7 @@ function milestoneIndex(value: unknown): number {
 function errorReply(error: unknown): { status: number; body: ApiError } {
   if (error instanceof InputError) return { status: 400, body: { error: { code: error.code, message: error.message } } };
   if (error instanceof TwError) return { status: 502, body: { error: { code: error.code, message: error.message } } };
-  return { status: 500, body: { error: { code: 'TW_BUILD_FAILED', message: error instanceof Error ? error.message : String(error) } } };
+  return { status: 500, body: { error: { code: 'TW_BUILD_FAILED', message: 'error interno al construir la transacción' } } };
 }
 
 export interface TwRoutesDeps { twOps: TwOps }
