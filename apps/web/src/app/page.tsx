@@ -12,24 +12,23 @@ function loadConfig(): WebConfig | WebConfigError {
   }
 }
 
+const INITIAL_CONFIG = loadConfig();
+const INITIAL_FUND_CONFIG = fundConfigFromBuild();
+
 export default function Home() {
-  const config = loadConfig();
-  const fundConfig = fundConfigFromBuild();
-  const contractUrl = fundConfig.escrowContractId
-    ? `https://stellar.expert/explorer/testnet/contract/${fundConfig.escrowContractId}`
-    : null;
+  if (INITIAL_CONFIG instanceof WebConfigError) {
+    return (
+      <main>
+        <header className="bar"><h1>Code Witness</h1><span className="badge">Stellar testnet</span></header>
+        <p className="error" role="alert">Configuración incompleta. {INITIAL_CONFIG.message}</p>
+      </main>
+    );
+  }
   return (
     <main>
-      <header className="bar">
-        <strong>Code Witness</strong>
-        <span className="badge">Stellar testnet</span>
-        <a href="https://docs.cavos.xyz/docs/stellar" target="_blank" rel="noreferrer">Wallet por Cavos</a>
-        <a href="https://docs.trustlesswork.com" target="_blank" rel="noreferrer">Escrow por Trustless Work</a>
-        {contractUrl && <a className="mono" href={contractUrl} target="_blank" rel="noreferrer">Contrato: {fundConfig.escrowContractId}</a>}
-      </header>
-      {config instanceof WebConfigError
-        ? <p className="error" role="alert">Configuración incompleta. {config.message}</p>
-        : <Providers config={config}><Dashboard webConfig={config} fundConfig={fundConfig} /></Providers>}
+      <Providers config={INITIAL_CONFIG}>
+        <Dashboard webConfig={INITIAL_CONFIG} fundConfig={INITIAL_FUND_CONFIG} />
+      </Providers>
     </main>
   );
 }

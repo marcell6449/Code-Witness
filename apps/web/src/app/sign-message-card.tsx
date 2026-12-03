@@ -1,6 +1,6 @@
 'use client';
-// Tarjeta B04 + Escena 2: registro firmado de política SKILL.md (POST /api/escrows/register-skill) y fixture signMessage.
-import { useState } from 'react';
+// Registro firmado de política SKILL.md con revisión previa (§8/§10) y fixture signMessage colapsable.
+import { useEffect, useRef, useState } from 'react';
 import { registerSkillApi } from '../lib/api-client.ts';
 import {
   buildSkillPolicyCanonical, DEFAULT_TEST_MESSAGE, formatMessageFixture,
@@ -14,12 +14,14 @@ export interface SignMessageWallet {
 }
 
 function FixtureResult({ fixture }: { fixture: MessageFixture }) {
+  const [copied, setCopied] = useState(false);
   const json = JSON.stringify(fixture, null, 2);
+  const copy = () => { void navigator.clipboard.writeText(json).then(() => setCopied(true)).catch(() => setCopied(false)); };
   return (
     <div className="stack">
       <p className="ok">Clave de control: <span className="mono">{fixture.publicKey}</span></p>
       <pre className="mono" style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}>{json}</pre>
-      <button type="button" onClick={() => navigator.clipboard.writeText(json)}>Copiar fixture JSON</button>
+      <button type="button" onClick={copy}>{copied ? 'Copiado' : 'Copiar fixture JSON'}</button>
     </div>
   );
 }
@@ -28,27 +30,51 @@ function useSignActions(wallet: SignMessageWallet, apiUrl: string, escrowId: str
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [ok, setOk] = useState<string | null>(null);
+  const [pendingPayload, setPendingPayload] = useState<string | null>(null);
   const [fixture, setFixture] = useState<MessageFixture | null>(null);
+  const lockRef = useRef(false);
+
+  useEffect(() => { setPendingPayload(null); }, [escrowId, scale]);
 
   const run = async (fn: () => Promise<void>) => {
-    setBusy(true); setError(null); setOk(null);
-    try { await fn(); } catch (e) { setError(e instanceof Error ? e.message : String(e)); } finally { setBusy(false); }
+    if (lockRef.current) return;
+    lockRef.current = true; setBusy(true); setError(null); setOk(null);
+    try { await fn(); } catch (e) { setError(e instanceof Error ? e.message : String(e)); } finally { lockRef.current = false; setBusy(false); }
   };
 
-  const registerPolicy = () => run(async () => {
-    const hash = SKILL_HASHES[scale];
-    const signedPayload = buildSkillPolicyCanonical(escrowId.trim(), hash, new Date().toISOString());
-    const signed = formatMessageFixture(signedPayload, await wallet.signMessage(signedPayload));
-    await registerSkillApi(apiUrl, { escrowId: escrowId.trim(), treasuryAccount: wallet.address, controlPubkey: signed.publicKey, signedPayload, signature: signed.signatureBase64 });
-    setOk(`Política SKILL.md registrada (${hash.slice(0, 12)}…)`);
-    onDone();
+  const preparePolicy = () => {
+    setError(null); setOk(null);
+    try { setPendingPayload(buildSkillPolicyCanonical(escrowId.trim(), SKILL_HASHES[scale], new Date().toISOString())); }
+    catch (e) { setError(e instanceof Error ? e.message : String(e)); }
+  };
+
+  const confirmPolicy = () => run(async () => {
+    if (!pendingPayload) return;
+    const signed = formatMessageFixture(pendingPayload, await wallet.signMessage(pendingPayload));
+    await registerSkillApi(apiUrl, { escrowId: escrowId.trim(), treasuryAccount: wallet.address, controlPubkey: signed.publicKey, signedPayload: pendingPayload, signature: signed.signatureBase64 });
+    setPendingPayload(null); setOk(`Política SKILL.md registrada (${SKILL_HASHES[scale].slice(0, 12)}…)`); onDone();
   });
 
   const signCustom = (message: string) => run(async () => {
     setFixture(formatMessageFixture(message, await wallet.signMessage(message)));
   });
 
-  return { busy, error, ok, fixture, registerPolicy, signCustom };
+  return { busy, error, ok, pendingPayload, fixture, preparePolicy, confirmPolicy, cancelPolicy: () => setPendingPayload(null), signCustom };
+}
+
+function PolicyReviewBox({ payload, blocked, busy, onConfirm, onCancel }: {
+  payload: string; blocked: boolean; busy: boolean; onConfirm: () => void; onCancel: () => void;
+}) {
+  return (
+    <div className="card">
+      <p><strong>Revisar política antes de firmar (§8):</strong></p>
+      <pre className="mono" style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}>{payload}</pre>
+      <div className="row">
+        <button type="button" className="primary" onClick={onConfirm} disabled={blocked}>Confirmar firma Cavos</button>
+        <button type="button" onClick={onCancel} disabled={busy}>Cancelar</button>
+      </div>
+    </div>
+  );
 }
 
 export function SignMessageCard({ wallet, apiUrl, escrowId, scale, onDone }: {
@@ -59,19 +85,23 @@ export function SignMessageCard({ wallet, apiUrl, escrowId, scale, onDone }: {
   const blocked = act.busy || wallet.status === 'needs-device-approval';
   return (
     <section className="card">
-      <h3>Política SKILL.md y firma (Cavos signMessage)</h3>
+      <h3>Política SKILL.md (Cavos signMessage)</h3>
       <div className="row">
-        <button type="button" className="primary" onClick={act.registerPolicy} disabled={blocked || !escrowId.trim()}>
-          Firmar y registrar SKILL.md ({scale})
+        <button type="button" className="primary" onClick={act.preparePolicy} disabled={blocked || !escrowId.trim()}>
+          Revisar y registrar SKILL.md ({scale})
         </button>
       </div>
-      <div className="row">
-        <input value={message} onChange={(e) => setMessage(e.target.value)} aria-label="Mensaje a firmar" />
-        <button type="button" onClick={() => act.signCustom(message)} disabled={blocked}>Firmar fixture B04</button>
-      </div>
+      {act.pendingPayload && <PolicyReviewBox payload={act.pendingPayload} blocked={blocked} busy={act.busy} onConfirm={act.confirmPolicy} onCancel={act.cancelPolicy} />}
+      <details>
+        <summary>Herramienta de firma libre (fixture Cavos)</summary>
+        <div className="row">
+          <input value={message} onChange={(e) => setMessage(e.target.value)} aria-label="Mensaje a firmar" />
+          <button type="button" onClick={() => act.signCustom(message)} disabled={blocked}>Firmar mensaje</button>
+        </div>
+        {act.fixture && <FixtureResult fixture={act.fixture} />}
+      </details>
       {act.ok && <p className="ok">{act.ok}</p>}
       {act.error && <p className="error" role="alert">{act.error}</p>}
-      {act.fixture && <FixtureResult fixture={act.fixture} />}
     </section>
   );
 }

@@ -1,10 +1,15 @@
 // Cliente HTTP tipado desde apps/web hacia todos los endpoints de apps/api (ApiContract).
 import type { GateId } from './demo-presets.ts';
 
+const DEFAULT_API_TIMEOUT_MS = 45_000;
+
 export interface SubmittedTx { hash: string; status: 'SUCCESS' | 'FAILED' | 'UNKNOWN' }
 export interface GateCheckView { id: GateId; status: 'ok' | 'fail' | 'skipped' }
-export interface GateFailureView { rule: string; detail: string }
-export interface RunGateView { ok: boolean; auditLogId: number; failures: GateFailureView[]; checks: GateCheckView[]; releaseTxHash?: string }
+export interface GateFailureView { rule: string; detail: string; entryId?: number }
+export interface RunGateView {
+  ok: boolean; auditLogId: number; failures: GateFailureView[]; checks: GateCheckView[];
+  releaseTxHash?: string; merkleRootHex?: string; anchorTxHash?: string;
+}
 export type RunAnchorView =
   | { status: 'confirmed'; merkleRoot: string; txHash: string }
   | { status: 'nothing_to_anchor' }
@@ -20,13 +25,16 @@ export interface WitnessState {
   policy: unknown; memories: unknown[]; receipts: unknown[]; audits: unknown[]; anchors: unknown[];
 }
 
-async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(url, init);
+async function requestJson<T>(url: string, init?: RequestInit, timeoutMs = DEFAULT_API_TIMEOUT_MS): Promise<T> {
+  const timeout = AbortSignal.timeout(timeoutMs);
+  const signal = init?.signal ? AbortSignal.any([init.signal, timeout]) : timeout;
+  const response = await fetch(url, { ...init, signal });
   const payload: unknown = await response.json().catch(() => null);
   if (!response.ok) {
     const err = typeof payload === 'object' && payload !== null && 'error' in payload ? (payload as { error?: { code?: string; message?: string } }).error : undefined;
     throw new Error(err ? `${err.code ?? 'API'}: ${err.message ?? response.status}` : `HTTP ${response.status}`);
   }
+  if (payload === null) throw new Error('respuesta JSON vacía o inválida del servidor');
   return payload as T;
 }
 
@@ -62,5 +70,5 @@ export const getHumanChallengeApi = (apiUrl: string, escrowId: string, milestone
 export const submitHumanApprovalApi = (apiUrl: string, input: { canonical: string; signature: string; controlPubkey: string; signedXdr: string }) =>
   postJson<SubmittedTx & { receiptId: number }>(`${apiUrl}/api/escrows/human-approval`, input);
 
-export const fetchWitnessApi = (apiUrl: string, escrowId: string) =>
-  requestJson<WitnessState>(`${apiUrl}/api/witness/${encodeURIComponent(escrowId)}`);
+export const fetchWitnessApi = (apiUrl: string, escrowId: string, signal?: AbortSignal) =>
+  requestJson<WitnessState>(`${apiUrl}/api/witness/${encodeURIComponent(escrowId)}`, { signal }, 15_000);

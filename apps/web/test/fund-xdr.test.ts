@@ -36,7 +36,7 @@ describe('validateFundBeforeSign', () => {
     assert.equal(res.label, 'SIN VALIDAR', 'etiqueta pedida por B06');
   });
 
-  it('valida V1-V6 con xdr-guard y rechaza monto alterado', async () => {
+  it('valida V1-V6 con xdr-guard: acepta válido y rechaza monto alterado en V5', async () => {
     const tx = TransactionBuilder.fromXDR(FUND_XDR, Networks.TESTNET) as Transaction;
     const seq = (BigInt(tx.sequence) - 1n).toString();
     const expected: FundExpected = {
@@ -45,8 +45,12 @@ describe('validateFundBeforeSign', () => {
       rpcUrl: 'https://soroban-testnet.stellar.org', horizonUrl: 'https://horizon-testnet.stellar.org', maxAuthExpirationLedger: 1000,
     };
     const fakeFetch: typeof fetch = async () => new Response(JSON.stringify({ sequence: seq }), { status: 200 });
-    const bad = await validateFundBeforeSign(FUND_XDR, { ...expected, amount: '2.0000000' }, { horizonUrl: expected.horizonUrl, fetch: fakeFetch });
+    const nowSeconds = () => 1_796_243_600;
+    const good = await validateFundBeforeSign(FUND_XDR, expected, { horizonUrl: expected.horizonUrl, fetch: fakeFetch, nowSeconds });
+    assert.equal(good.status, 'validated', 'XDR real válido pasa V1-V6');
+    const bad = await validateFundBeforeSign(FUND_XDR, { ...expected, amount: '2.0000000' }, { horizonUrl: expected.horizonUrl, fetch: fakeFetch, nowSeconds });
     assert.equal(bad.status, 'rejected', 'monto alterado rechazado');
+    assert.equal(bad.label, 'V5', 'rechazo exacto en capa V5, no V2 por reloj');
   });
 });
 

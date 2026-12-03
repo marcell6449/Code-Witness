@@ -5,6 +5,11 @@ const STELLAR_ACCOUNT = /^G[A-Z2-7]{55}$/;
 const CONTRACT_ID = /^C[A-Z2-7]{55}$/;
 const HEX64 = /^[0-9a-f]{64}$/;
 const SIGNATURE_BYTES = 64;
+const MAX_CHALLENGE_TTL_MS = 35 * 60_000;
+const RECEIPT_KEYS = [
+  'amount', 'domain', 'escrowId', 'expiresAt', 'invoiceHash', 'issuedAt',
+  'milestoneIndex', 'milestoneNonce', 'receiver', 'result', 'skillPolicyHash', 'type',
+].join(',');
 
 export const DEFAULT_TEST_MESSAGE = 'aprobación ñ';
 export const SKILL_POLICY_DOMAIN = 'codewitness:v1:skill_policy';
@@ -52,20 +57,33 @@ const expectStr = (rec: Record<string, unknown>, key: string, pattern?: RegExp):
   return val;
 };
 
-export function parseHumanApprovalChallenge(canonical: string, expected: { escrowId: string; milestoneIndex: number }): HumanChallengeView {
+function checkChallengeWindow(issuedAt: string, expiresAt: string, nowMs: number): void {
+  const issued = Date.parse(issuedAt);
+  const expires = Date.parse(expiresAt);
+  if (!Number.isFinite(issued) || !Number.isFinite(expires)) throw new Error('fechas ISO inválidas en el reto');
+  if (expires <= nowMs) throw new Error('el reto de aprobación ya venció');
+  if (expires <= issued || expires - issued > MAX_CHALLENGE_TTL_MS) throw new Error('TTL del reto fuera de límite (máx. 30 min)');
+}
+
+export function parseHumanApprovalChallenge(
+  canonical: string,
+  expected: { escrowId: string; milestoneIndex: number; expectedSkillHash?: string; nowMs?: number },
+): HumanChallengeView {
   const parsed: unknown = JSON.parse(canonical);
   if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) throw new Error('reto mal formado');
   const rec = parsed as Record<string, unknown>;
+  if (Object.keys(rec).sort().join(',') !== RECEIPT_KEYS) throw new Error('el reto contiene campos faltantes o extra');
   if (rec['domain'] !== RECEIPT_DOMAIN || rec['type'] !== 'human_approval') throw new Error('dominio o tipo de recibo inválido');
   if (rec['escrowId'] !== expected.escrowId || rec['milestoneIndex'] !== expected.milestoneIndex) throw new Error('reto corresponde a otro escrow u hito');
   if (rec['result'] !== 'approved') throw new Error('result debe ser approved');
+  const skillPolicyHash = expectStr(rec, 'skillPolicyHash', HEX64);
+  if (expected.expectedSkillHash && skillPolicyHash !== expected.expectedSkillHash) throw new Error('skillPolicyHash no coincide con SKILL.md');
+  const [issuedAt, expiresAt] = [expectStr(rec, 'issuedAt'), expectStr(rec, 'expiresAt')];
+  checkChallengeWindow(issuedAt, expiresAt, expected.nowMs ?? Date.now());
   return {
     escrowId: expected.escrowId, milestoneIndex: expected.milestoneIndex,
-    receiver: expectStr(rec, 'receiver', STELLAR_ACCOUNT),
-    amount: formatUsdc(expectStr(rec, 'amount')),
-    invoiceHash: expectStr(rec, 'invoiceHash', HEX64),
-    milestoneNonce: expectStr(rec, 'milestoneNonce', HEX64),
-    skillPolicyHash: expectStr(rec, 'skillPolicyHash', HEX64),
-    issuedAt: expectStr(rec, 'issuedAt'), expiresAt: expectStr(rec, 'expiresAt'),
+    receiver: expectStr(rec, 'receiver', STELLAR_ACCOUNT), amount: formatUsdc(expectStr(rec, 'amount')),
+    invoiceHash: expectStr(rec, 'invoiceHash', HEX64), milestoneNonce: expectStr(rec, 'milestoneNonce', HEX64),
+    skillPolicyHash, issuedAt, expiresAt,
   };
 }

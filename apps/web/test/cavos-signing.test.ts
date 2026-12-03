@@ -42,16 +42,18 @@ describe('cavos-signing', () => {
   });
 
   it('valida campo por campo el reto human_approval antes de firmar (§8)', () => {
+    const nowMs = Date.parse('2026-12-03T00:05:00.000Z');
     const valid = JSON.stringify({
-      domain: 'codewitness:v1:receipt', type: 'human_approval', escrowId: ESCROW, milestoneIndex: 2,
-      receiver: RECEIVER, amount: '0.4000000', invoiceHash: HASH64, milestoneNonce: 'cd'.repeat(32),
-      skillPolicyHash: SKILL_HASHES.rehearsal, result: 'approved',
-      issuedAt: '2026-12-03T00:00:00.000Z', expiresAt: '2026-12-03T00:30:00.000Z',
+      amount: '0.4000000', domain: 'codewitness:v1:receipt', escrowId: ESCROW, expiresAt: '2026-12-03T00:30:00.000Z',
+      invoiceHash: HASH64, issuedAt: '2026-12-03T00:00:00.000Z', milestoneIndex: 2, milestoneNonce: 'cd'.repeat(32),
+      receiver: RECEIVER, result: 'approved', skillPolicyHash: SKILL_HASHES.rehearsal, type: 'human_approval',
     });
-    const parsed = parseHumanApprovalChallenge(valid, { escrowId: ESCROW, milestoneIndex: 2 });
+    const parsed = parseHumanApprovalChallenge(valid, { escrowId: ESCROW, milestoneIndex: 2, expectedSkillHash: SKILL_HASHES.rehearsal, nowMs });
     assert.equal(parsed.receiver, RECEIVER, 'decodifica receptor');
     assert.equal(parsed.amount, '0.4000000', 'decodifica monto');
-    assert.throws(() => parseHumanApprovalChallenge(valid, { escrowId: ESCROW, milestoneIndex: 1 }), Error, 'hito distinto rechazado');
-    assert.throws(() => parseHumanApprovalChallenge(valid.replace('"approved"', '"rejected"'), { escrowId: ESCROW, milestoneIndex: 2 }), Error, 'rechazado si result != approved');
+    assert.throws(() => parseHumanApprovalChallenge(valid, { escrowId: ESCROW, milestoneIndex: 1, nowMs }), Error, 'hito distinto rechazado');
+    assert.throws(() => parseHumanApprovalChallenge(valid.replace('"approved"', '"rejected"'), { escrowId: ESCROW, milestoneIndex: 2, nowMs }), Error, 'result != approved');
+    assert.throws(() => parseHumanApprovalChallenge(valid, { escrowId: ESCROW, milestoneIndex: 2, nowMs: Date.parse('2026-12-03T00:31:00.000Z') }), Error, 'reto vencido');
+    assert.throws(() => parseHumanApprovalChallenge(valid.replace('}', ',"extra":1}'), { escrowId: ESCROW, milestoneIndex: 2, nowMs }), Error, 'clave extra rechazada');
   });
 });

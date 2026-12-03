@@ -2,7 +2,8 @@
 import { STELLAR_ACCOUNT, type Asset } from './config.ts';
 
 const NOT_FOUND = 404;
-const TX_HASH = /^[0-9a-f]{64}$/;
+const HORIZON_TIMEOUT_MS = 15_000;
+const TX_HASH = /^[0-9a-f]{64}$/i;
 const EXPLORER = 'https://stellar.expert/explorer/testnet';
 
 export interface Signer { key: string; weight: number; }
@@ -68,14 +69,20 @@ function readAccount(body: unknown, address: string, usdc: Asset): AccountSummar
 
 export async function fetchAccountSummary(deps: HorizonDeps, address: string, usdc: Asset): Promise<AccountSummary> {
   if (!STELLAR_ACCOUNT.test(address)) throw new HorizonError('dirección inválida');
-  const response = await deps.fetch(`${deps.horizonUrl}/accounts/${address}`);
+  const response = await deps.fetch(`${deps.horizonUrl}/accounts/${address}`, { signal: AbortSignal.timeout(HORIZON_TIMEOUT_MS) });
   if (response.status === NOT_FOUND) return { exists: false };
   if (!response.ok) throw new HorizonError(`estado ${response.status}`);
   return readAccount(await response.json(), address, usdc);
 }
 
-export function stellarExpertUrl(kind: 'account' | 'tx', id: string): string {
-  const valid = kind === 'account' ? STELLAR_ACCOUNT.test(id) : TX_HASH.test(id);
+export function stellarExpertUrl(kind: 'account' | 'tx' | 'contract', id: string): string {
+  const valid = kind === 'account' ? STELLAR_ACCOUNT.test(id)
+    : kind === 'contract' ? /^C[A-Z2-7]{55}$/.test(id)
+      : TX_HASH.test(id);
   if (!valid) throw new HorizonError(`${kind} inválido para el explorador`);
-  return `${EXPLORER}/${kind}/${id}`;
+  return `${EXPLORER}/${kind}/${kind === 'tx' ? id.toLowerCase() : id}`;
+}
+
+export function safeStellarExpertUrl(kind: 'account' | 'tx' | 'contract', id: string): string | null {
+  try { return stellarExpertUrl(kind, id); } catch { return null; }
 }
