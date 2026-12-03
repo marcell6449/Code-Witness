@@ -19,6 +19,7 @@
     "rehearsal": "tsx scripts/rehearsal.ts"
   },
   "dependencies": {
+    "@code-witness/agent": "workspace:*",
     "@code-witness/contracts": "workspace:*",
     "@code-witness/core": "workspace:*",
     "@code-witness/tw": "workspace:*",
