@@ -6,7 +6,8 @@ import { Keypair } from '@stellar/stellar-sdk';
 import { receiptPayload, signAntifraudReceipt, type MilestoneRef, type SignedReceipt } from '@code-witness/core';
 import type pg from 'pg';
 import {
-  createPool, inTransaction, insertAudit, insertDisputeAudit, insertReceipt, latestBlockedRelease, milestoneAnchoredRoot, openDisputeAction, recordAction, updateAction,
+  createPool, inTransaction, insertAudit, insertDisputeAudit, insertReceipt, latestBlockedRelease, milestoneAnchoredRoot, openDisputeAction, pendingDispute,
+  recordAction, settleDispute, updateAction,
 } from '../src/index.ts';
 import { createEscrowTracker } from './pg-cleanup.ts';
 import { pgSkip } from './pg-env.ts';
@@ -70,6 +71,19 @@ describe('disputa en PostgreSQL', { skip: pgSkip('disputa en PostgreSQL', url) }
     assert.deepEqual(await openDisputeAction(pool, target), { txHash: 'ab'.repeat(32), status: 'submitting' }, 'submitting');
     await updateAction(pool, id, 'failed');
     assert.equal(await openDisputeAction(pool, target), null, 'failed no bloquea');
+  });
+
+  it('una disputa incierta se cierra una sola vez, con su registro en audit_logs', async () => {
+    const target = ref();
+    const id = await recordAction(pool, target, 'dispute', 'ef'.repeat(32), 'xdr');
+    await updateAction(pool, id, 'uncertain');
+    assert.deepEqual(await pendingDispute(pool, target), { actionId: id, txHash: 'ef'.repeat(32), signedXdr: 'xdr', status: 'uncertain' }, 'pendiente');
+    const record = { ref: target, ok: false, failures: [{ rule: 'DISPUTE_FAILED', detail: 'x' }] };
+    assert.equal(await settleDispute(pool, id, record, 'failed'), true, 'cerrada');
+    assert.equal(await settleDispute(pool, id, record, 'success'), false, 'no se reescribe');
+    assert.equal(await pendingDispute(pool, target), null, 'ya no está pendiente');
+    const { rows } = await pool.query("SELECT result FROM audit_logs WHERE escrow_id = $1 AND action = 'dispute'", [target.escrowId]);
+    assert.deepEqual(rows, [{ result: 'blocked' }], 'un solo registro');
   });
 
   it('audit_logs guarda failures como arreglo JSON y la raíz en bytes', async () => {

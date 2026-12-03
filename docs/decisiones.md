@@ -27,9 +27,11 @@ CLAUDE.md §7 fija `reason = <alertId>|<merkleRoot>` pero no define `alertId`. I
 - `alertId` = `id` del **último** registro de `audit_logs` del hito con `action = 'release'` y `result = 'blocked'` (el último bloqueo de la compuerta). Si el hito nunca se bloqueó, la disputa se rechaza con `NO_ALERT` (409): no hay alerta que respalde la disputa.
 - `merkleRoot` = raíz del lote **confirmado** más reciente que contiene una memoria o un recibo de ese hito, leída después de `anchorNow()`. Si el anclaje falla → `ANCHOR_FAILED`; si ninguna fila del hito está anclada → `NOT_ANCHORED`. En ambos casos no se disputa.
 - Firma `AGENT` (approver; los resolvers no pueden abrir disputas, §5). El XDR de TW se valida con `checkDisputeXdr` (forma del XDR real del ensayo) antes de firmar.
-- Una disputa previa del hito en `escrow_actions` con estado `submitting`, `uncertain` o `success` bloquea otra (`DISPUTE_PENDING`): una persona revisa el hash en la red. Si el resultado fue incierto y la tx no se incluyó, hay que marcar la acción como `failed` en la BD (no hay script aún).
+- Una disputa previa del hito en `escrow_actions` con estado `submitting`, `uncertain` o `success` bloquea otra (`DISPUTE_PENDING`): una persona revisa el hash en la red. Una disputa enviada o incierta se cierra con `scripts/resolve-uncertain-dispute.ts --escrow C... --milestone N --alert <alertId> [--apply]` (**revisión humana: auditoría**): consulta la tx guardada en RPC y Horizon y la marca `success` (incluida) o `failed` (falló, o venció su `maxTime` sin incluirse), con registro en `audit_logs`; ante duda no cambia nada.
 
-Preguntas para los humanos: ¿se acepta disputar un hito sin bloqueo previo (p. ej. con `alertId` vacío)? ¿Se quiere un script para cerrar una disputa incierta, como `resolve-reservation.ts`?
+Suposición del script, **pendiente para los humanos**: no define `alertId`; lo recibe como parámetro y solo exige que coincida con el de la `reason` ya firmada (`<alertId>|<merkleRoot>`). Si el equipo cambia la definición, el script sigue valiendo.
+
+Pregunta para los humanos: ¿se acepta disputar un hito sin bloqueo previo (p. ej. con `alertId` vacío)?
 
 ## D3. Factura del proveedor (3 dic)
 

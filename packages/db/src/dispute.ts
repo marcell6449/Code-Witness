@@ -2,6 +2,7 @@
 // disputa previa en escrow_actions y su registro en audit_logs (failures con JSON.stringify, §18).
 import type { MilestoneRef } from '@code-witness/core';
 import type pg from 'pg';
+import { inTransaction } from './memory.ts';
 
 type Queryable = Pick<pg.Pool, 'query'>;
 
@@ -37,6 +38,29 @@ export async function openDisputeAction(db: Queryable, ref: MilestoneRef): Promi
 }
 
 export interface DisputeAuditRecord { ref: MilestoneRef; ok: boolean; failures: { rule: string; detail: string }[]; merkleRootHex?: string }
+
+export interface PendingDispute { actionId: number; txHash: string; signedXdr: string; status: string }
+
+/** Disputa enviada o incierta del hito, para scripts/resolve-uncertain-dispute.ts. */
+export async function pendingDispute(db: Queryable, ref: MilestoneRef): Promise<PendingDispute | null> {
+  const { rows: [row] } = await db.query<{ id: number; tx_hash: string | null; signed_xdr: string | null; status: string }>(
+    `SELECT id, tx_hash, signed_xdr, status FROM escrow_actions WHERE escrow_id = $1 AND milestone_index = $2 AND action = $3
+     AND status IN ('submitting', 'uncertain') ORDER BY id DESC LIMIT 1`, [ref.escrowId, ref.milestoneIndex, DISPUTE_ACTION]);
+  if (row === undefined) return null;
+  if (row.tx_hash === null || row.signed_xdr === null) throw new Error(`la acción ${row.id} no guardó tx_hash ni XDR: revisión manual`);
+  return { actionId: row.id, txHash: row.tx_hash, signedXdr: row.signed_xdr, status: row.status };
+}
+
+/** Cierra la disputa pendiente y la audita en una transacción; false si ya no estaba pendiente. */
+export function settleDispute(pool: pg.Pool, actionId: number, record: DisputeAuditRecord, status: 'success' | 'failed'): Promise<boolean> {
+  return inTransaction(pool, async (client) => {
+    const updated = await client.query(
+      "UPDATE escrow_actions SET status = $2 WHERE id = $1 AND status IN ('submitting', 'uncertain')", [actionId, status]);
+    if (updated.rowCount !== 1) return false;
+    await insertDisputeAudit(client, record);
+    return true;
+  });
+}
 
 export async function insertDisputeAudit(db: Queryable, record: DisputeAuditRecord): Promise<number> {
   const { rows: [row] } = await db.query<{ id: number }>(

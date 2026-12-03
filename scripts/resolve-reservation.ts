@@ -13,26 +13,9 @@ import {
 import { createTw } from '@code-witness/tw';
 import { Networks, TransactionBuilder, rpc } from '@stellar/stellar-sdk';
 import { decideOrphan, scanAgentPayments } from './lib/orphan-reservation.ts';
-import { decide, horizonLookup, maxTimeOf, type Decision, type Lookup } from './lib/reservation.ts';
+import { decide, horizonLookup, maxTimeOf, requiredEnv as required, rpcLookup, type Decision } from './lib/reservation.ts';
 
 type Pool = ReturnType<typeof createPool>;
-
-function required(name: string): string {
-  const value = process.env[name];
-  if (!value) throw new Error(`falta la variable ${name} en scripts/.env`);
-  return value;
-}
-
-async function rpcLookup(rpcUrl: string, txHash: string): Promise<Lookup> {
-  try {
-    const found = await new rpc.Server(rpcUrl).getTransaction(txHash);
-    if (found.status === rpc.Api.GetTransactionStatus.SUCCESS) return 'SUCCESS';
-    if (found.status === rpc.Api.GetTransactionStatus.FAILED) return 'FAILED';
-    return 'NOT_FOUND';
-  } catch {
-    return 'ERROR';
-  }
-}
 
 function readArgs(): { ref: { escrowId: string; milestoneIndex: number }; apply: boolean } {
   const { values } = parseArgs({ options: { escrow: { type: 'string' }, milestone: { type: 'string' }, apply: { type: 'boolean', default: false } } });
