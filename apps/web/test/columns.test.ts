@@ -44,6 +44,11 @@ describe('columna Compuerta', () => {
     }
   });
 
+  it('si la lectura falla después de una corrida, el fallo se ve antes que el semáforo', () => {
+    const html = gateHtml(down, done());
+    assert.ok(html.indexOf('role="alert"') < html.indexOf('data-state='), 'primero el fallo');
+  });
+
   it('un fallo de la API se muestra como fallo', () => {
     const html = gateHtml(down, null);
     assert.match(html, /role="alert"/, 'alerta');

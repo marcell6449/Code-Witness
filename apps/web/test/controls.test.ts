@@ -92,6 +92,7 @@ describe('botones del agente', () => {
     assert.equal(restoreButton({ busy: false, demoMode: true }).enabled, true, 'disponible aunque fallen los datos');
     assert.equal(restoreButton({ busy: true, demoMode: true }).enabled, false, 'ocupado');
     assert.equal(restoreButton({ busy: false, demoMode: null }).enabled, false, 'sin saber');
+    assert.match(restoreButton({ busy: false, demoMode: null }).reason ?? '', /no se sabe/, 'no afirma lo que ignora');
   });
 });
 

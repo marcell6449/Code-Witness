@@ -16,8 +16,7 @@ function Item({ m, selected, onSelect }: { m: MilestoneView; selected: boolean; 
     <li>
       <button type="button" className="milestone" aria-pressed={selected} onClick={() => onSelect(m.index)}>
         <span className="line"><strong>Hito {m.index + 1} · {m.amount} USDC</strong><span className={`badge ${state.tone}`}>{ICONS[state.tone]} {state.label}</span></span>
-        <span>Receptor <code>{short(m.receiver)}</code></span>
-        <span>Evidencia <code>{short(m.evidence)}</code></span>
+        <span className="line"><span>Receptor <code>{short(m.receiver)}</code></span><span>Evidencia <code>{short(m.evidence)}</code></span></span>
         <span>Aprobaciones {approvalsText(m)} · {disputeText(m)}</span>
       </button>
     </li>

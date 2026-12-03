@@ -56,11 +56,11 @@ export function GateColumn({ witness, run, selected }: { witness: WitnessState; 
   return (
     <section className="column" aria-label="Compuerta">
       <h2>Compuerta</h2>
+      <PanelState witness={witness} />
       <Verdict run={run} />
       <ol className="list">{lightsOf(outcome?.gate ?? null).map((light) => <LightRow key={light.id} light={light} />)}</ol>
       <GateAnchor gate={outcome?.gate ?? null} />
       {outcome && <RunAnchorLine anchor={outcome.anchor} />}
-      <PanelState witness={witness} />
       {witness.view && <TraceLists view={witness.view} milestoneIndex={selected} />}
     </section>
   );

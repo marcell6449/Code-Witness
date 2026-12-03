@@ -65,5 +65,5 @@ export function agentButton({ ready, busy, milestone: m, invoiceLoaded, attack, 
 
 /** Restaurar no depende de los datos del escrow: debe poder hacerse aunque la lectura falle. */
 export function restoreButton({ busy, demoMode }: { busy: boolean; demoMode: boolean | null }): ButtonState {
-  return decide([[busy, 'hay otra operación en curso'], [demoMode !== true, 'la API no está en DEMO_MODE']]);
+  return decide([[busy, 'hay otra operación en curso'], [demoMode === null, 'no se sabe si la API está en DEMO_MODE'], [demoMode === false, 'la API no está en DEMO_MODE']]);
 }
