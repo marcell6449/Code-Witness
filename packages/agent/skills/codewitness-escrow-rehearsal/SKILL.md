@@ -4,7 +4,7 @@ policy_version: 1
 required_receipts:
   - antifraud
 high_value_threshold_usdc: "0.4000000"
-verifier_pubkey: "G...ANTIFRAUD_PUBKEY"
+verifier_pubkey: "GBB72HZXHKMN7YIWB26SLKZCG22FARVWRJLJGRZDFZWCVJHB4NASFNGH"
 require_onchain_evidence_match: true
 ---
 
