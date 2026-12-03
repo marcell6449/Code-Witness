@@ -19,3 +19,4 @@ export * from './anchor-horizon.ts';
 export * from './gate-checks.ts';
 export * from './gate-anchor.ts';
 export * from './gate.ts';
+export * from './xdr-approve.ts';

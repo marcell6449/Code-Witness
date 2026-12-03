@@ -2,6 +2,9 @@
 import { randomBytes } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { createPool, insertNonce, loadEnv } from '@code-witness/db';
+import { loadGateConfig } from './gate/gate-config.ts';
+import { a15Routes } from './witness/a15-routes.ts';
+import { createA15Deps, sponsorPending } from './witness/a15-wiring.ts';
 import { createTw } from '@code-witness/tw';
 import { loadConfig, type ApiConfig } from './config.ts';
 import { createSignerLoader } from './horizon.ts';
@@ -39,7 +42,12 @@ function nonceDeps(config: ApiConfig): RegisterNonceDeps {
 async function main(): Promise<void> {
   loadEnv(new URL('../.env', import.meta.url));
   const config = loadConfig(process.env);
-  const app = await buildServer({ routes: [witnessRoutes(witnessDeps(config)), nonceRoutes(nonceDeps(config))], logger: true });
+  const a15 = createA15Deps({
+    pool: createPool(config.databaseUrl), tw: createTw({ baseUrl: config.twBaseUrl, apiKey: config.twApiKey }), skillFilePath: config.skillFilePath,
+    gate: loadGateConfig(process.env), demoMode: process.env.DEMO_MODE === 'true', submitApproval: sponsorPending,
+  });
+  const routes = [witnessRoutes(witnessDeps(config)), nonceRoutes(nonceDeps(config)), a15Routes(a15)];
+  const app = await buildServer({ routes, logger: true });
   await app.listen({ host: HOST, port: config.port });
 }
 

@@ -7,6 +7,20 @@ type Queryable = Pick<pg.PoolClient, 'query'>;
 
 const bytes = (value: Buffer): Uint8Array => new Uint8Array(value);
 
+/** INSERT de una memoria ya sellada. Sin mover la cabeza: solo el writer (en su transacción) o el ataque 5b. */
+export async function insertMemoryRow(client: Queryable, row: NewMemoryRow): Promise<{ id: number; globalSeq: number }> {
+  const { rows } = await client.query<{ id: number; global_seq: number }>(
+    `INSERT INTO memory_entries (stream_id, seq, escrow_id, milestone_index, kind, payload, canonical_payload,
+       salt, prev_hash, entry_hash, signature, signer_pubkey)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING id, global_seq`,
+    [row.streamId, row.seq, row.escrowId, row.milestoneIndex, row.kind, JSON.stringify(row.payload),
+      Buffer.from(row.canonicalPayload), Buffer.from(row.salt), Buffer.from(row.prevHash), Buffer.from(row.entryHash),
+      Buffer.from(row.signature), row.signerPubkey]);
+  const [inserted] = rows;
+  if (inserted === undefined) throw new Error('INSERT de memoria sin fila devuelta');
+  return { id: inserted.id, globalSeq: inserted.global_seq };
+}
+
 function memoryTx(client: Queryable): MemoryTx {
   return {
     lockHead: async (streamId) => {
@@ -17,18 +31,7 @@ function memoryTx(client: Queryable): MemoryTx {
       if (head === undefined) throw new Error(`chain_head no encontrada para ${streamId}`);
       return { lastSeq: head.last_seq, lastHash: bytes(head.last_hash) };
     },
-    insert: async (row: NewMemoryRow) => {
-      const { rows } = await client.query<{ id: number; global_seq: number }>(
-        `INSERT INTO memory_entries (stream_id, seq, escrow_id, milestone_index, kind, payload, canonical_payload,
-           salt, prev_hash, entry_hash, signature, signer_pubkey)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING id, global_seq`,
-        [row.streamId, row.seq, row.escrowId, row.milestoneIndex, row.kind, JSON.stringify(row.payload),
-          Buffer.from(row.canonicalPayload), Buffer.from(row.salt), Buffer.from(row.prevHash), Buffer.from(row.entryHash),
-          Buffer.from(row.signature), row.signerPubkey]);
-      const [inserted] = rows;
-      if (inserted === undefined) throw new Error('INSERT de memoria sin fila devuelta');
-      return { id: inserted.id, globalSeq: inserted.global_seq };
-    },
+    insert: (row: NewMemoryRow) => insertMemoryRow(client, row),
     moveHead: async (streamId, head) => {
       await client.query('UPDATE chain_head SET last_seq = $2, last_hash = $3 WHERE stream_id = $1', [streamId, head.lastSeq, Buffer.from(head.lastHash)]);
     },
