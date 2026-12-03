@@ -116,4 +116,53 @@ describe('rutas agent/run y escrows/dispute (B13)', () => {
     assert.equal(res.json().error.code, 'INVALID_DISPUTE_XDR', 'código de rechazo');
     assert.equal(submitted, false, 'jamás envía el XDR malicioso');
   });
+
+  it('POST /api/agent/run rechaza invoiceRaw > 64 KiB con 400', async () => {
+    const app = Fastify();
+    await app.register(agentRoutes({
+      skillFilePath: SKILL_PATH,
+      createAgentDeps: (run) => mockAgentDeps(true, run),
+      llm: { complete: async () => ({ stopReason: 'end_turn', text: '', toolUses: [] }) },
+    }));
+    const res = await app.inject({ method: 'POST', url: '/api/agent/run', payload: { escrowId: ESCROW, milestoneIndex: 0, invoiceRaw: 'x'.repeat(70_000) } });
+    assert.equal(res.statusCode, 400);
+    assert.equal(res.json().error.code, 'INVALID_REQUEST');
+  });
+
+  it('POST /api/escrows/dispute rechaza hito cerrado, inexistente, merkleRoot inválido y concurrencia', async () => {
+    const app = Fastify();
+    const closed: EscrowView = {
+      ...mockEscrow,
+      milestones: mockEscrow.milestones.map((m, i) => (i === 0 ? { ...m, released: true } : m)),
+    };
+    let releaseAnchor: (() => void) | undefined;
+    await app.register(disputeRoutes({
+      tw: mockTw(closed), signerKey: Keypair.random(),
+      anchorForDispute: async (ref) => {
+        if (ref.milestoneIndex === 2) return { alertId: 'a', merkleRoot: 'corto' };
+        await new Promise<void>((resolve) => { releaseAnchor = resolve; });
+        return { alertId: 'a', merkleRoot: 'aa'.repeat(32) };
+      },
+    }));
+
+    const closedRes = await app.inject({ method: 'POST', url: '/api/escrows/dispute', payload: { escrowId: mockEscrow.contractId, milestoneIndex: 0 } });
+    assert.equal(closedRes.statusCode, 409);
+    assert.equal(closedRes.json().error.code, 'MILESTONE_CLOSED');
+
+    const missingRes = await app.inject({ method: 'POST', url: '/api/escrows/dispute', payload: { escrowId: mockEscrow.contractId, milestoneIndex: 99 } });
+    assert.equal(missingRes.statusCode, 404);
+    assert.equal(missingRes.json().error.code, 'MILESTONE_NOT_FOUND');
+
+    const badRootRes = await app.inject({ method: 'POST', url: '/api/escrows/dispute', payload: { escrowId: mockEscrow.contractId, milestoneIndex: 2 } });
+    assert.equal(badRootRes.statusCode, 502);
+    assert.equal(badRootRes.json().error.code, 'INVALID_ANCHOR');
+
+    const first = app.inject({ method: 'POST', url: '/api/escrows/dispute', payload: { escrowId: mockEscrow.contractId, milestoneIndex: 1 } });
+    await new Promise((r) => setTimeout(r, 15));
+    const concurrent = await app.inject({ method: 'POST', url: '/api/escrows/dispute', payload: { escrowId: mockEscrow.contractId, milestoneIndex: 1 } });
+    assert.equal(concurrent.statusCode, 409);
+    assert.equal(concurrent.json().error.code, 'DISPUTE_IN_PROGRESS');
+    releaseAnchor?.();
+    await first;
+  });
 });

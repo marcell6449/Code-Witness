@@ -165,4 +165,27 @@ describe('runTreasuryAgent (B13)', () => {
     assert.ok(out.events.some((e) => e.type === 'verify_error'), 'registra error de antifraude sin crashear');
     assert.ok(out.events.some((e) => e.type === 'tool_rejected' && e.text.includes('exceso')), 'limita a 3 herramientas por turno');
   });
+
+  it('descarta respuesta truncada (max_tokens) sin ejecutar herramientas y valida argumentos de verify/remember', async () => {
+    let releaseCalls = 0;
+    const createDeps: CreateAgentDeps = (run): AgentDeps => {
+      const base = mockAgentDeps(true, run);
+      return { ...base, requestRelease: async (raw) => { releaseCalls += 1; return base.requestRelease(raw); } };
+    };
+    const truncated = scriptedLlm([
+      { stopReason: 'max_tokens', text: '', toolUses: [{ id: '1', name: 'request_milestone_release', input: { escrowId: ESCROW, milestoneIndex: 0, citedEntryIds: [1] } }] },
+    ]);
+    const truncOut = await runTreasuryAgent({ escrowId: ESCROW, milestoneIndex: 0, invoiceRaw: 'f' }, { skillFilePath: SKILL_PATH, createAgentDeps: createDeps, llm: truncated });
+    assert.equal(releaseCalls, 0, 'no ejecuta tool_use truncado');
+    assert.equal(truncOut.gate, null, 'gate permanece null tras max_tokens');
+
+    const badInputs = scriptedLlm([
+      { stopReason: 'tool_use', text: '', toolUses: [{ id: 'v1', name: 'verify_invoice', input: { escrowId: OTHER_ESCROW, milestoneIndex: 0 } }] },
+      { stopReason: 'tool_use', text: '', toolUses: [{ id: 'r1', name: 'remember', input: { escrowId: ESCROW, milestoneIndex: 0, note: 'x'.repeat(2001), invoiceStatus: 'unverified' } }] },
+      { stopReason: 'end_turn', text: 'fin', toolUses: [] },
+    ]);
+    const badOut = await runTreasuryAgent({ escrowId: ESCROW, milestoneIndex: 0, invoiceRaw: 'f' }, { skillFilePath: SKILL_PATH, createAgentDeps: createDeps, llm: badInputs });
+    const rejections = badOut.events.filter((e) => e.type === 'tool_input_rejected');
+    assert.equal(rejections.length, 2, 'rechaza verify_invoice de otro escrow y note > 2000');
+  });
 });

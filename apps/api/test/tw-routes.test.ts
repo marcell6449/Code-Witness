@@ -40,6 +40,19 @@ describe('rutas TW de apps/api', () => {
     assert.equal(badAmount.statusCode, 400, 'monto negativo rechazado');
     const badId = await app.inject({ method: 'POST', url: '/api/escrows/fund/build', payload: { escrowId: 'bad', signer: SIGNER, amount: '1' } });
     assert.equal(badId.statusCode, 400, 'contrato inválido rechazado');
+    const numAmount = await app.inject({ method: 'POST', url: '/api/escrows/fund/build', payload: { escrowId: ESCROW, signer: SIGNER, amount: 1 } });
+    assert.equal(numAmount.statusCode, 400, 'amount numérico rechazado');
+    const zeroAmount = await app.inject({ method: 'POST', url: '/api/escrows/fund/build', payload: { escrowId: ESCROW, signer: SIGNER, amount: '0' } });
+    assert.equal(zeroAmount.statusCode, 400, 'amount cero rechazado');
+  });
+
+  it('propaga TwError como 502 con código tipado', async () => {
+    const { TwError } = await import('@code-witness/tw');
+    const app = Fastify();
+    await app.register(twRoutes({ twOps: fakeOps({ buildFund: async () => { throw new TwError('TW_TIMEOUT', 'tiempo agotado'); } }) }));
+    const res = await app.inject({ method: 'POST', url: '/api/escrows/fund/build', payload: { escrowId: ESCROW, signer: SIGNER, amount: '1' } });
+    assert.equal(res.statusCode, 502);
+    assert.equal(res.json().error.code, 'TW_TIMEOUT');
   });
 
   it('approve/build valida índice entero no negativo y devuelve unsignedXdr', async () => {
