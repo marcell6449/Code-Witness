@@ -1,6 +1,6 @@
 // Valores esperados de los XDR reales capturados en testnet el 2 dic (packages/core/test/fixtures).
 import { readFileSync } from 'node:fs';
-import { Networks, Transaction, TransactionBuilder } from '@stellar/stellar-sdk';
+import { Networks, Transaction, TransactionBuilder, xdr } from '@stellar/stellar-sdk';
 import type { ApproveExpected, ChainState, EscrowTerms, FundExpected, ResolveExpected } from '../src/index.ts';
 
 interface Recorded {
@@ -41,6 +41,16 @@ export function plainTransaction(envelope: string): Transaction {
   if (!(tx instanceof Transaction)) throw new Error('se esperaba una transacción simple');
   return tx;
 }
+
+/** Copia del sobre con el cuerpo de la transacción alterado; las firmas quedan como estaban. */
+export function rewriteTx(envelope: string, change: (tx: xdr.Transaction) => void): string {
+  const parsed = xdr.TransactionEnvelope.fromXDR(envelope, 'base64');
+  change(parsed.v1().tx());
+  return parsed.toXDR('base64');
+}
+
+/** La única operación invokeHostFunction del cuerpo de un XDR de Trustless Work. */
+export const hostOperation = (tx: xdr.Transaction): xdr.InvokeHostFunctionOp => at(tx.operations(), 0).body().invokeHostFunctionOp();
 
 /** Un instante dentro de la vigencia del XDR grabado. */
 export const WITHIN_LIFETIME_SECONDS = 1_796_243_600;
