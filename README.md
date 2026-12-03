@@ -60,7 +60,7 @@ Fuente: `packages/core/test/fixtures/rehearsal/run.json` (los XDR sin firmar de 
 | `wallet.signMessage(mensaje)` | `sign-message-card.tsx` | Firma de la política (`SKILL.md`), que `register-skill` verifica con `verifyCavosSignature` (probado el 3 dic); firma de prueba del fixture; aprobación humana (implementada, sin probar con Cavos) |
 | `wallet.status`, `wallet.address` | `treasury-panel.tsx` | Bloquear solo con `needs-device-approval`; enlazar la cuenta en stellar.expert |
 
-Tras `create()`, la web lee `signers` y `thresholds` en Horizon. `signXdr` (fondear y co-aprobar desde el navegador) aún no está integrado.
+Tras `create()`, la web lee `signers` y `thresholds` en Horizon. `wallet.signXdr(xdr)` firma el fondeo y la co-aprobación en `apps/web/src/lib/sign-flow.ts`, tras validar con `xdr-guard` y confirmar en pantalla; probado en testnet para el fondeo, la co-aprobación sigue sin probar.
 
 **Cuenta Cavos de la tesorería (testnet):** [`GBIADH2CW7JX4JKEVMDTBA76UMBWSPEIAACGJ2ITFDA3UPWDPHTRHFRT`](https://stellar.expert/explorer/testnet/account/GBIADH2CW7JX4JKEVMDTBA76UMBWSPEIAACGJ2ITFDA3UPWDPHTRHFRT). Creación [`b7b7c2cf…`](https://stellar.expert/explorer/testnet/tx/b7b7c2cf4fbf44c1643bf4931d7231b5555d9b918dbb844cc750aac8d301039f), trustline USDC [`a5cfaeae…`](https://stellar.expert/explorer/testnet/tx/a5cfaeae75f6d3a19823197aca0d41a0e092b90d8d97b58253913ba956fa9d62).
 
