@@ -19,16 +19,22 @@ function ReviewBox({ pending, busy, onConfirm, onCancel }: {
 }) {
   return (
     <div className="card">
-      <p><strong>Validación:</strong> {pending.guard.label}</p>
+      <p><strong>Confirmación V9 — Validación:</strong> {pending.guard.label}</p>
       <dl>
         <dt>Acción</dt><dd>{pending.summary.functionName}</dd>
         <dt>Contrato</dt><dd className="mono">{pending.summary.contractId}</dd>
         <dt>Origen (Tesorería)</dt><dd className="mono">{pending.summary.source}</dd>
-        <dt>Monto</dt><dd>{pending.summary.amountUsdc} USDC</dd>
+        <dt>Monto total</dt><dd>{pending.summary.amountUsdc} USDC</dd>
         <dt>Comisión máxima</dt><dd>{pending.summary.feeStroops} stroops</dd>
       </dl>
+      {pending.summary.milestones.map((m, i) => (
+        <div key={i} className="milestone-row">
+          <span>Hito {i + 1}: {m.amountUsdc} USDC ({m.approvalsTarget} firma{m.approvalsTarget > 1 ? 's' : ''})</span>
+          <span className="mono">{m.receiver.slice(0, 8)}…{m.receiver.slice(-6)}</span>
+        </div>
+      ))}
       <div className="row">
-        <button type="button" onClick={onConfirm} disabled={busy || pending.guard.status === 'rejected'}>Confirmar y firmar con Cavos</button>
+        <button type="button" className="primary" onClick={onConfirm} disabled={busy || pending.guard.status === 'rejected'}>Confirmar y firmar con Cavos</button>
         <button type="button" onClick={onCancel} disabled={busy}>Cancelar</button>
       </div>
     </div>

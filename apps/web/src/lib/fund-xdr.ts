@@ -9,6 +9,8 @@ export class FundXdrError extends Error {
   }
 }
 
+export interface DecodedFundMilestone { amountUsdc: string; receiver: string; approvalsTarget: number }
+
 export interface FundSummary {
   action: 'fund';
   contractId: string;
@@ -18,6 +20,7 @@ export interface FundSummary {
   amountUsdc: string;
   feeStroops: string;
   authCount: number;
+  milestones: DecodedFundMilestone[];
 }
 
 export type GuardOutcome =
@@ -50,6 +53,23 @@ function readAmount(arg: xdr.ScVal | undefined): string {
   return typeof raw === 'bigint' ? fromStroops(raw) : String(raw);
 }
 
+function decodeEscrowMilestones(arg: xdr.ScVal | undefined): DecodedFundMilestone[] {
+  if (!arg) return [];
+  const raw: unknown = scValToNative(arg);
+  if (typeof raw !== 'object' || raw === null || !('milestones' in raw)) return [];
+  const list = (raw as { milestones?: unknown }).milestones;
+  if (!Array.isArray(list)) return [];
+  return list.map((item: unknown) => {
+    const m = (typeof item === 'object' && item !== null ? item : {}) as Record<string, unknown>;
+    const app = (typeof m['approvals'] === 'object' && m['approvals'] !== null ? m['approvals'] : {}) as Record<string, unknown>;
+    return {
+      amountUsdc: typeof m['amount'] === 'bigint' ? fromStroops(m['amount']) : String(m['amount'] ?? ''),
+      receiver: String(m['receiver'] ?? ''),
+      approvalsTarget: Number(app['target'] ?? 1),
+    };
+  });
+}
+
 export function decodeFundSummary(unsignedXdr: string): FundSummary {
   const tx = parseV1Tx(unsignedXdr);
   const op = contractOp(tx);
@@ -63,6 +83,7 @@ export function decodeFundSummary(unsignedXdr: string): FundSummary {
     amountUsdc: readAmount(invoke.args()[2]),
     feeStroops: tx.fee,
     authCount: op.auth?.length ?? 0,
+    milestones: decodeEscrowMilestones(invoke.args()[1]),
   };
 }
 

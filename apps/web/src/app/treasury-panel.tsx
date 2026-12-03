@@ -123,7 +123,7 @@ function StellarWalletCard({ wallet, config, fundConfig, onEscrowChange }: {
         {summary && <SummaryView summary={summary} />}
         <div className="row"><button onClick={logout}>Salir</button></div>
       </section>
-      <SignMessageCard wallet={wallet} />
+      <SignMessageCard wallet={wallet} apiUrl={fundConfig.apiUrl} escrowId={fundConfig.escrowContractId} scale={fundConfig.defaultAmount === '10.0000000' ? 'final' : 'rehearsal'} onDone={onEscrowChange} />
       <FundEscrowCard wallet={wallet} webConfig={config} fundConfig={fundConfig} />
       <ApproveAndDisputeCard wallet={wallet} apiUrl={fundConfig.apiUrl} escrowId={fundConfig.escrowContractId} onDone={onEscrowChange} />
     </div>

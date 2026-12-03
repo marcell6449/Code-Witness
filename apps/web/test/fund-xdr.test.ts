@@ -19,6 +19,9 @@ describe('decodeFundSummary', () => {
     assert.equal(summary.source, EXPECTED.treasury, 'tesorería origen');
     assert.equal(summary.amountUsdc, '1.0000000', 'monto en USDC');
     assert.equal(summary.authCount, 1, 'una autorización');
+    assert.equal(summary.milestones.length, 3, 'decodifica los 3 hitos del escrow desde el XDR');
+    assert.equal(summary.milestones[2]?.approvalsTarget, 2, 'hito 3 exige 2 aprobaciones');
+    assert.equal(summary.milestones[0]?.receiver, EXPECTED.escrow.milestones[0]?.receiver, 'decodifica receptor');
   });
 
   it('rechaza XDR mal formado', () => {

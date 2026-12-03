@@ -1,8 +1,9 @@
 'use client';
-// Co-aprobación humana con Cavos (hito de alto valor 2/2) y botón de disputa (B16 / CLAUDE.md §13).
+// Co-aprobación humana con Cavos (hito de alto valor 2/2) con validación campo por campo (§8) y botón de disputa.
 import { useState } from 'react';
 import { buildApproveTx, getHumanChallengeApi, openDisputeApi, submitHumanApprovalApi, type SubmittedTx } from '../lib/api-client.ts';
-import { formatMessageFixture } from '../lib/cavos-signing.ts';
+import { formatMessageFixture, parseHumanApprovalChallenge, type HumanChallengeView } from '../lib/cavos-signing.ts';
+import { netAfterTwFee } from '../lib/demo-presets.ts';
 import { decodeApproveSummary, verifySignedPreservesBody, type ApproveSummary } from '../lib/fund-xdr.ts';
 import { stellarExpertUrl } from '../lib/horizon.ts';
 
@@ -13,18 +14,20 @@ export interface ApprovalWallet {
   signXdr: (xdr: string) => Promise<string>;
 }
 
-interface PendingApproval { canonical: string; unsignedXdr: string; summary: ApproveSummary }
+interface PendingApproval { canonical: string; challenge: HumanChallengeView; unsignedXdr: string; summary: ApproveSummary }
 
 function ApproveReview({ pending, busy, onConfirm, onCancel }: {
   pending: PendingApproval; busy: boolean; onConfirm: () => void; onCancel: () => void;
 }) {
   return (
     <div className="card">
-      <p><strong>Confirmación V9 — Aprobar hito alto valor</strong></p>
+      <p><strong>Confirmación V9 — Aprobar hito {pending.challenge.milestoneIndex + 1}</strong></p>
       <dl>
         <dt>Acción</dt><dd>{pending.summary.functionName}</dd>
         <dt>Contrato</dt><dd className="mono">{pending.summary.contractId}</dd>
-        <dt>Hitos</dt><dd>{pending.summary.milestoneIndexes.join(', ')}</dd>
+        <dt>Receptor</dt><dd className="mono">{pending.challenge.receiver}</dd>
+        <dt>Monto (neto 0.3 %)</dt><dd>{pending.challenge.amount} USDC ({netAfterTwFee(pending.challenge.amount)} neto)</dd>
+        <dt>Factura SHA-256</dt><dd className="mono">{pending.challenge.invoiceHash.slice(0, 16)}…</dd>
         <dt>Comisión</dt><dd>{pending.summary.feeStroops} stroops</dd>
       </dl>
       <div className="row">
@@ -55,11 +58,12 @@ function useApprovalActions(wallet: ApprovalWallet, apiUrl: string, escrowId: st
 
   const prepare = (milestoneIndex: number) => run(async () => {
     setResult(null);
-    const [challenge, built] = await Promise.all([
+    const [rawChallenge, built] = await Promise.all([
       getHumanChallengeApi(apiUrl, escrowId, milestoneIndex),
       buildApproveTx(apiUrl, { escrowId, milestoneIndex, signer: wallet.address }),
     ]);
-    setPending({ canonical: challenge.canonical, unsignedXdr: built.unsignedXdr, summary: decodeApproveSummary(built.unsignedXdr) });
+    const challenge = parseHumanApprovalChallenge(rawChallenge.canonical, { escrowId, milestoneIndex });
+    setPending({ canonical: rawChallenge.canonical, challenge, unsignedXdr: built.unsignedXdr, summary: decodeApproveSummary(built.unsignedXdr) });
   });
 
   const confirm = () => run(async () => {

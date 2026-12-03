@@ -33,6 +33,11 @@ async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
 const postJson = <T>(url: string, body: unknown) =>
   requestJson<T>(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
 
+export const registerSkillApi = (
+  apiUrl: string,
+  input: { escrowId: string; treasuryAccount: string; controlPubkey: string; signedPayload: string; signature: string },
+) => postJson<{ ok: true }>(`${apiUrl}/api/escrows/register-skill`, input);
+
 export const buildFundTx = (apiUrl: string, input: { escrowId: string; signer: string; amount: string }) =>
   postJson<{ unsignedXdr: string }>(`${apiUrl}/api/escrows/fund/build`, input);
 
