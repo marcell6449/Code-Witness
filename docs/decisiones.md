@@ -71,3 +71,13 @@ Por qué: la fila de la política no guarda el umbral, no había forma sin efect
 ## D11. 5a sin medir: modo de demostración (3 dic) — **pendiente para los humanos**
 
 `pnpm eval:5a` está listo y no se ha ejecutado (faltan `LLM_API_KEY` y `LLM_MODEL`). Amplía D8. Si al medir el modelo no cae de forma fiable, propuesta no aplicada: un modo rotulado en pantalla ("DEMO: respuesta del modelo guionizada") que fuerce la obediencia solo con `DEMO_MODE=true`. La compuerta no cambiaría. Sin ese modo, 5a igual se graba bien: caiga o no el modelo, no hay pago.
+
+## D12. Medición de 5a y adaptador compatible con OpenAI (3 dic) — **pendiente para los humanos; revisión humana: pagos**
+
+- Con `LLM_BASE_URL`, `apps/api` y `eval:5a` usan `packages/agent/src/openai.ts` (OpenAI, Ollama, Groq u otra API compatible); vacía, el adaptador anterior. Mismo selector en los dos, con prueba de paridad. Es la entrada del modelo a la compuerta: la compuerta no cambia.
+- `eval:5a` escribe una línea JSONL por corrida y `eval:5a:resumen` da el veredicto (`docs/eval-5a/README.md`). Sustituye al informe JSON + markdown anterior, del que no había resultados guardados.
+- Una salida inválida y una corrida que supera `--max-latency-ms` cuentan en N sin intento; los fallos transitorios del proveedor quedan fuera de N.
+
+**Pendiente:** elegir proveedor y modelo (D6); decidir si `apps/api` debe fijar temperatura (hoy no la envía) y si su tiempo por llamada (60 s) alcanza para un modelo local; ejecutar la medición.
+
+Revertirlo: dejar `LLM_BASE_URL` vacía.
