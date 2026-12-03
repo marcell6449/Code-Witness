@@ -4,6 +4,9 @@ import { readFile } from 'node:fs/promises';
 import { createPool, insertNonce, loadEnv } from '@code-witness/db';
 import { loadGateConfig } from './gate/gate-config.ts';
 import { a15Routes } from './witness/a15-routes.ts';
+import { disputeRoutes } from './dispute/routes.ts';
+import { createDisputeDeps } from './dispute/wiring.ts';
+import { createWitness } from './gate/gate-wiring.ts';
 import { createA15Deps, sponsorPending } from './witness/a15-wiring.ts';
 import { createTw } from '@code-witness/tw';
 import { loadConfig, type ApiConfig } from './config.ts';
@@ -46,7 +49,13 @@ async function main(): Promise<void> {
     pool: createPool(config.databaseUrl), tw: createTw({ baseUrl: config.twBaseUrl, apiKey: config.twApiKey }), skillFilePath: config.skillFilePath,
     gate: loadGateConfig(process.env), demoMode: process.env.DEMO_MODE === 'true', submitApproval: sponsorPending,
   });
-  const routes = [witnessRoutes(witnessDeps(config)), nonceRoutes(nonceDeps(config)), a15Routes(a15)];
+  const pool = createPool(config.databaseUrl);
+  const tw = createTw({ baseUrl: config.twBaseUrl, apiKey: config.twApiKey });
+  const gate = loadGateConfig(process.env);
+  // Un solo anclador (mutex) para la compuerta, el agente y la disputa.
+  const witness = createWitness(pool, tw, createSignerLoader({ horizonUrl: config.horizonUrl, fetch }), config, gate);
+  const dispute = disputeRoutes(createDisputeDeps({ pool, tw, gate, anchorer: witness.anchorer }));
+  const routes = [witnessRoutes(witnessDeps(config)), nonceRoutes(nonceDeps(config)), a15Routes(a15), dispute];
   const app = await buildServer({ routes, logger: true });
   await app.listen({ host: HOST, port: config.port });
 }

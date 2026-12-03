@@ -7,6 +7,7 @@ export { checkSignedEnvelope, checkTransaction, createXdrGuard, type ChainState,
 export { createRpcReader, type RpcReader } from './xdr-rpc.ts';
 export type { SimulationView } from './xdr-simulation.ts';
 export { checkResolveXdr } from './xdr-resolve.ts';
+export { checkDisputeXdr, MAX_DISPUTE_REASON_LENGTH, type DisputeExpected } from './xdr-dispute.ts';
 export { checkReleaseIntent, type IntentCheck } from './intent.ts';
 export * from './memory-source.ts';
 export * from './chain.ts';

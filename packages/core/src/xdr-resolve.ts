@@ -1,7 +1,7 @@
 // Validación del XDR de resolve-dispute antes de que firme el auditor.
 import { Address, scValToBigInt, xdr } from '@stellar/stellar-sdk';
 import { toStroops } from './canonical.ts';
-import { ensure, guard, parseCall, sameXdr, scAddress, scU32, scVec, type ContractCall } from './xdr-call.ts';
+import { checkSourceAuth, ensure, guard, parseCall, sameXdr, scAddress, scU32, scVec, type ContractCall } from './xdr-call.ts';
 import { checkHeader } from './xdr-header.ts';
 import type { Distribution, ResolveExpected, XdrCheck } from './xdr-types.ts';
 
@@ -40,21 +40,6 @@ function checkResolveArgs(call: ContractCall, expected: ResolveExpected): void {
   checkDistributions(distributions, expected.distributions);
 }
 
-function checkResolveAuth(call: ContractCall): void {
-  const [entry, ...others] = call.auth;
-  ensure(entry !== undefined && others.length === 0, 'V6', 'se exige exactamente una autorización');
-  ensure(entry.credentials().switch().name === 'sorobanCredentialsSourceAccount', 'V6', 'solo se admite la credencial del origen');
-  const root = entry.rootInvocation();
-  ensure(root.subInvocations().length === 0, 'V6', 'no se admiten sub-invocaciones');
-  const authorized = root.function();
-  ensure(authorized.switch().name === 'sorobanAuthorizedFunctionTypeContractFn', 'V6', 'la raíz no es una llamada a contrato');
-  const node = authorized.contractFn();
-  const sameTarget = Address.fromScAddress(node.contractAddress()).toString() === call.contractId && node.functionName().toString() === FUNCTION;
-  const args = node.args();
-  const sameArgs = args.length === call.args.length && call.args.every((value, i) => args[i] !== undefined && sameXdr(args[i], value));
-  ensure(sameTarget && sameArgs, 'V6', 'la autorización no coincide con la operación');
-}
-
 export function checkResolveXdr(envelope: string, expected: ResolveExpected, nowSeconds: number): XdrCheck {
   const summary = { action: 'resolve', contractId: expected.contractId, milestoneIndex: String(expected.milestoneIndex) };
   return guard('V1', summary, () => {
@@ -63,6 +48,6 @@ export function checkResolveXdr(envelope: string, expected: ResolveExpected, now
     ensure(call.contractId === expected.contractId, 'V4', 'el contrato no es el fijado');
     ensure(call.functionName === FUNCTION, 'V4', `función no permitida: ${call.functionName}`);
     checkResolveArgs(call, expected);
-    checkResolveAuth(call);
+    checkSourceAuth(call);
   });
 }

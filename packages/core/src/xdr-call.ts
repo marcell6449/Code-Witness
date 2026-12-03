@@ -73,6 +73,22 @@ export function difference(actual: xdr.ScVal, expected: xdr.ScVal, path: string)
   return path;
 }
 
+/** V6 de una llamada firmada solo por su origen: una autorización, credencial del origen, misma invocación y sin sub-invocaciones. */
+export function checkSourceAuth(call: ContractCall): void {
+  const [entry, ...others] = call.auth;
+  ensure(entry !== undefined && others.length === 0, 'V6', 'se exige exactamente una autorización');
+  ensure(entry.credentials().switch().name === 'sorobanCredentialsSourceAccount', 'V6', 'solo se admite la credencial del origen');
+  const root = entry.rootInvocation();
+  ensure(root.subInvocations().length === 0, 'V6', 'no se admiten sub-invocaciones');
+  const authorized = root.function();
+  ensure(authorized.switch().name === 'sorobanAuthorizedFunctionTypeContractFn', 'V6', 'la raíz no es una llamada a contrato');
+  const node = authorized.contractFn();
+  const sameTarget = Address.fromScAddress(node.contractAddress()).toString() === call.contractId && node.functionName().toString() === call.functionName;
+  const args = node.args();
+  const sameArgs = args.length === call.args.length && call.args.every((value, i) => args[i] !== undefined && sameXdr(args[i], value));
+  ensure(sameTarget && sameArgs, 'V6', 'la autorización no coincide con la operación');
+}
+
 export function guard(layer: XdrLayer, summary: Record<string, string>, checks: () => void): XdrCheck {
   try {
     checks();
