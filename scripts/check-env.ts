@@ -23,8 +23,7 @@ function readState(file: ProcessEnv): EnvFileState {
   return { file, ignored: isIgnored(file), exists: existsSync(root + file), example: readVars(example), actual: readVars(file) };
 }
 
-const today = new Date().toISOString().slice(0, 10);
-const findings: Finding[] = [...checkRootEnv(existsSync(root + '.env')), ...PROCESS_ENVS.flatMap((file) => checkEnvFile(readState(file), today))];
+const findings: Finding[] = [...checkRootEnv(existsSync(root + '.env')), ...PROCESS_ENVS.flatMap((file) => checkEnvFile(readState(file)))];
 const log = createLogger('check-env');
 findings.forEach(({ level, code, ...fields }) => log(level, code, fields));
 const ok = findings.every((item) => item.level !== 'error');

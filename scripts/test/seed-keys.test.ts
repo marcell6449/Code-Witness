@@ -28,10 +28,16 @@ describe('resolveKeys', () => {
     assert.equal(keys.filter((key) => key.generated).length, KEY_SPECS.length, 'todas deben ser nuevas');
   });
 
-  it('reutiliza el AGENT_SECRET_KEY temporal de scripts/.env', () => {
+  it('reutiliza el AGENT_SECRET_KEY de apps/api/.env', () => {
+    const agent = Keypair.random();
+    const keys = resolveKeys(envs([['apps/api/.env', { AGENT_SECRET_KEY: agent.secret() }]]), () => Keypair.random(), false);
+    assert.equal(byName(keys, 'AGENT').publicKey, agent.publicKey(), 'el agente debe conservar su cuenta');
+  });
+
+  it('ignora un AGENT_SECRET_KEY olvidado en scripts/.env (§5)', () => {
     const agent = Keypair.random();
     const keys = resolveKeys(envs([['scripts/.env', { AGENT_SECRET_KEY: agent.secret() }]]), () => Keypair.random(), false);
-    assert.equal(byName(keys, 'AGENT').publicKey, agent.publicKey(), 'el agente debe conservar su cuenta');
+    assert.notEqual(byName(keys, 'AGENT').publicKey, agent.publicKey(), 'scripts ya no es fuente de la llave del agente');
   });
 
   it('con force ignora lo guardado', () => {
@@ -70,7 +76,7 @@ describe('envValues', () => {
   });
 
   it('no vuelve a escribir AGENT_SECRET_KEY en scripts/.env', () => {
-    assert.equal(values.get('scripts/.env')?.has('AGENT_SECRET_KEY'), false, 'es temporal y se borra desde el 3 dic');
+    assert.equal(values.get('scripts/.env')?.has('AGENT_SECRET_KEY'), false, 'la llave del agente solo vive en apps/api (§5)');
   });
 
   it('la pubkey de antifraude es la misma en api y antifraud', () => {

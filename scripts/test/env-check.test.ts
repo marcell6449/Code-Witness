@@ -2,14 +2,11 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { checkEnvFile, checkRootEnv, type EnvFileState, type ProcessEnv } from '../lib/env-check.ts';
 
-const BEFORE = '2026-12-02';
-const AFTER = '2026-12-03';
-
 function state(file: ProcessEnv, example: Record<string, string>, actual: Record<string, string>, extra: Partial<EnvFileState> = {}): EnvFileState {
   return { file, ignored: true, exists: true, example: new Map(Object.entries(example)), actual: new Map(Object.entries(actual)), ...extra };
 }
 
-const codes = (s: EnvFileState, today = BEFORE): string[] => checkEnvFile(s, today).map((f) => `${f.level}:${f.code}:${f.variable ?? ''}`);
+const codes = (s: EnvFileState): string[] => checkEnvFile(s).map((f) => `${f.level}:${f.code}:${f.variable ?? ''}`);
 
 describe('checkEnvFile', () => {
   it('no reporta nada en un archivo completo', () => {
@@ -36,16 +33,16 @@ describe('checkEnvFile', () => {
     assert.deepEqual(codes(state('apps/web/.env.local', {}, { NEXT_PUBLIC_CAVOS_APP_ID: 'cav_123' })), ['error:ENV_FORBIDDEN:NEXT_PUBLIC_CAVOS_APP_ID'], 'cav_ es secreta');
   });
 
-  it('acepta vacío el AGENT_SECRET_KEY temporal de scripts', () => {
-    assert.deepEqual(codes(state('scripts/.env', { AGENT_SECRET_KEY: '' }, {})), [], 'vacío es lo esperado');
+  it('rechaza AGENT_SECRET_KEY en scripts/.env con error, no aviso (§5)', () => {
+    assert.deepEqual(codes(state('scripts/.env', {}, { AGENT_SECRET_KEY: 'S' })), ['error:ENV_FORBIDDEN:AGENT_SECRET_KEY'], 'la llave del agente solo vive en apps/api');
   });
 
-  it('avisa del AGENT_SECRET_KEY temporal antes del 3 dic', () => {
-    assert.deepEqual(codes(state('scripts/.env', {}, { AGENT_SECRET_KEY: 'S' })), ['warn:ENV_TEMPORARY_SECRET:AGENT_SECRET_KEY'], 'aviso el 2 dic');
+  it('no exige AGENT_SECRET_KEY en scripts/.env', () => {
+    assert.deepEqual(codes(state('scripts/.env', { ADMIN_SECRET_KEY: '' }, { ADMIN_SECRET_KEY: 'S', AGENT_SECRET_KEY: '' })), [], 'vacía o ausente no es hallazgo');
   });
 
-  it('rechaza el AGENT_SECRET_KEY temporal desde el 3 dic', () => {
-    assert.deepEqual(codes(state('scripts/.env', {}, { AGENT_SECRET_KEY: 'S' }), AFTER), ['error:ENV_TEMPORARY_SECRET:AGENT_SECRET_KEY'], 'error desde el 3 dic');
+  it('permite AGENT_SECRET_KEY en apps/api/.env', () => {
+    assert.deepEqual(codes(state('apps/api/.env', { AGENT_SECRET_KEY: '' }, { AGENT_SECRET_KEY: 'S' })), [], 'ahí vive (§5)');
   });
 
   it('rechaza un valor que conserva el marcador del ejemplo', () => {

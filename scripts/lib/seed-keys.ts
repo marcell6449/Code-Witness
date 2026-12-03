@@ -5,8 +5,7 @@ import { Keypair } from '@stellar/stellar-sdk';
 export type EnvTarget = 'apps/api/.env' | 'apps/antifraud/.env' | 'scripts/.env' | 'apps/web/.env.local';
 export const ENV_TARGETS: readonly EnvTarget[] = ['apps/api/.env', 'apps/antifraud/.env', 'scripts/.env', 'apps/web/.env.local'];
 
-/** `read` = se usa para reconocer una llave existente, pero seed.ts no la escribe. */
-interface Slot { file: EnvTarget; variable: string; part: 'secret' | 'public'; read?: true }
+interface Slot { file: EnvTarget; variable: string; part: 'secret' | 'public' }
 type AccountMode = 'funder' | 'created' | 'none';
 export interface KeySpec { name: string; account: AccountMode; usdcTrustline: boolean; slots: Slot[] }
 
@@ -20,8 +19,8 @@ const spec = (name: string, account: AccountMode, usdcTrustline: boolean, ...slo
 
 export const KEY_SPECS: readonly KeySpec[] = [
   spec('SPONSOR', 'funder', false, secret(API, 'SPONSOR_SECRET_KEY')),
-  // AGENT_SECRET_KEY de scripts/.env es temporal (rehearsal.ts, §5): se reconoce, nunca se escribe.
-  spec('AGENT', 'created', false, secret(API, 'AGENT_SECRET_KEY'), { ...secret(SCRIPTS, 'AGENT_SECRET_KEY'), read: true },
+  // El secreto del agente vive solo en apps/api (§5): scripts/.env recibe solo su pubkey.
+  spec('AGENT', 'created', false, secret(API, 'AGENT_SECRET_KEY'),
     pub(SCRIPTS, 'AGENT_PUBKEY'), pub(WEB, 'NEXT_PUBLIC_AGENT_PUBKEY')),
   spec('ADMIN', 'created', false, secret(SCRIPTS, 'ADMIN_SECRET_KEY'), pub(WEB, 'NEXT_PUBLIC_ADMIN_PUBKEY')),
   spec('PLATFORM', 'created', true, secret(SCRIPTS, 'PLATFORM_SECRET_KEY'), pub(SCRIPTS, 'PLATFORM_PUBKEY'), pub(WEB, 'NEXT_PUBLIC_PLATFORM_PUBKEY')),
@@ -81,13 +80,13 @@ export function resolveKeys(envs: EnvContents, random: () => Keypair, force: boo
   });
 }
 
-/** Valores a escribir en cada .env (las ranuras `read` se omiten). */
+/** Valores a escribir en cada .env. */
 export function envValues(keys: readonly ResolvedKey[]): Map<EnvTarget, Map<string, string>> {
   const result = new Map<EnvTarget, Map<string, string>>(ENV_TARGETS.map((target) => [target, new Map()]));
   for (const key of keys) {
     for (const slot of key.spec.slots) {
       const value = slot.part === 'secret' ? key.secret : key.publicKey;
-      if (!slot.read && value !== null) result.get(slot.file)?.set(slot.variable, value);
+      if (value !== null) result.get(slot.file)?.set(slot.variable, value);
     }
   }
   return result;

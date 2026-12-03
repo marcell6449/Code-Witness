@@ -1,6 +1,7 @@
 // R2 (PLAN_DE_EJECUCION.md, bloque 1 de B): ciclo completo de Trustless Work con montos de ensayo.
 // deploy → fund → hitos completados → hito 1 liberado (1/1) → hito 2 disputado y resuelto →
-// hito 3 aprobado 1/2 por la tesorería y liberado 2/2 por el agente. Usa AGENT_SECRET_KEY temporal (§5).
+// hito 3 aprobado 1/2 por la tesorería y liberado 2/2 por el agente. Corrió el 2 dic (run.json). Desde el 3 dic
+// la llave del agente no vive en scripts (§5): rehearsalAgentSigner falla cerrado antes de tocar la red.
 // Con --fixtures guarda cada unsignedXdr y los hashes en packages/core/test/fixtures/rehearsal/.
 // Fail-closed: cualquier resultado no confirmado detiene el ensayo sin reintentar.
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
@@ -8,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import type { Tw } from '@code-witness/contracts';
 import { createTw, createTwOps, TW_PROTOCOL_FEE_ACCOUNT, type TwOps } from '@code-witness/tw';
 import { Asset, Horizon, Keypair } from '@stellar/stellar-sdk';
+import { rehearsalAgentSigner } from './lib/agent-key.ts';
 import { deployEscrow, EXPLORER } from './lib/deploy.ts';
 import { createRecorder, noRecorder, type Recorder } from './lib/fixture-recorder.ts';
 import { createLogger, type Logger } from './lib/log.ts';
@@ -34,11 +36,12 @@ type Role = 'admin' | 'agent' | 'treasury' | 'supplier' | 'auditor';
 interface Ctx { tw: Tw; ops: TwOps; log: Logger; keys: Record<Role, Keypair>; platform: string; recorder: Recorder }
 
 function context(log: Logger, recorder: Recorder): Ctx {
+  const agent = rehearsalAgentSigner(process.env);
   const config = { baseUrl: required('TW_BASE_URL'), apiKey: required('TW_API_KEY') };
   const pair = (name: string) => Keypair.fromSecret(required(name));
   return {
     tw: createTw(config), ops: createTwOps(config), log, platform: required('PLATFORM_PUBKEY'), recorder,
-    keys: { admin: pair('ADMIN_SECRET_KEY'), agent: pair('AGENT_SECRET_KEY'), treasury: pair('TEST_TREASURY_SECRET_KEY'), supplier: pair('SUPPLIER_SECRET_KEY'), auditor: pair('AUDITOR_SECRET_KEY') },
+    keys: { admin: pair('ADMIN_SECRET_KEY'), agent, treasury: pair('TEST_TREASURY_SECRET_KEY'), supplier: pair('SUPPLIER_SECRET_KEY'), auditor: pair('AUDITOR_SECRET_KEY') },
   };
 }
 
