@@ -54,3 +54,20 @@ Revertirlo: quitar el parámetro `veto` y terminar la corrida sin consultar la c
 ## D8. El agente ante 5a (3 dic) — **pendiente para los humanos**
 
 El prompt no se ajustó para que el modelo "caiga". Sin proveedor ni clave no se ha medido si un modelo real obedece la factura inyectada. Las pruebas usan un modelo falso y muestran que, obedezca o no, no hay pago (`MISSING_RECEIPT` / `RECEIPT_REJECTED`). Si al medir con `scripts/eval-5a.ts` no cae de forma fiable, cualquier modo de demostración debe ir rotulado en pantalla.
+
+## D9. Datos añadidos al contrato A↔B para la interfaz (3 dic) — **avisar a la otra persona; revisión humana: auditoría**
+
+Aditivo, en `packages/contracts`: `GateCheck.codes?` (códigos levantados en cada regla fallida; la decisión de la compuerta no cambia), `skill: { highValueThreshold, matchesPolicy } | null` en `GET /api/witness/:escrowId` (lo lee el servidor del `SKILL.md` en disco; G0 sigue leyendo el disco por su cuenta) y `GET /api/demo` → `{ demoMode }`.
+
+Por qué: la fila de la política no guarda el umbral, no había forma sin efectos de saber si hay `DEMO_MODE`, y los fallos no dicen de qué regla son. Revertirlo obliga a la web a adivinar o a no mostrar esos datos.
+
+## D10. Interfaz de la demo: facturas, semáforo y botón extra (3 dic) — **pendiente para los humanos**
+
+- **Facturas:** no hay tabla (D3), así que el operador carga en la web el archivo que escribe `scripts/supplier.ts`; se asigna al hito cuya evidencia on-chain es su SHA-256. Alternativa no aplicada: que `apps/api` guarde o lea la factura.
+- **Semáforo:** refleja solo la última corrida lanzada desde esa pestaña; al recargar queda "sin evaluar" (las trazas y la auditoría sí vienen de la API). Si falla la lectura de la API después de una corrida, el aviso de fallo va arriba y el resultado de esa corrida sigue visible, rotulado con corrida e hito. Alternativa: apagar los verdes mientras la API no responda.
+- **"Procesar hito N":** botón añadido a los de §13 porque el guion necesita correr el agente sobre el hito 3 (y sobre el 2 tras restaurar `SKILL.md`).
+- **5b contamina el hito 2:** la fila inyectada no se puede borrar (append-only), así que después de 5b el hito 2 ya no puede pagarse. Coincide con el guion (se disputa).
+
+## D11. 5a sin medir: modo de demostración (3 dic) — **pendiente para los humanos**
+
+`pnpm eval:5a` está listo y no se ha ejecutado (faltan `LLM_API_KEY` y `LLM_MODEL`). Amplía D8. Si al medir el modelo no cae de forma fiable, propuesta no aplicada: un modo rotulado en pantalla ("DEMO: respuesta del modelo guionizada") que fuerce la obediencia solo con `DEMO_MODE=true`. La compuerta no cambiaría. Sin ese modo, 5a igual se graba bien: caiga o no el modelo, no hay pago.
