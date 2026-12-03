@@ -19,6 +19,8 @@ const FILLED_LATER = new Set([
   'NEXT_PUBLIC_ESCROW_CONTRACT_ID', 'USDC_SAC_ID', 'NEXT_PUBLIC_USDC_SAC_ID',
   'TREASURY_CAVOS_PUBKEY', 'NEXT_PUBLIC_CAVOS_APP_ID', 'LLM_API_KEY', 'LLM_MODEL',
 ]);
+/** Variables opcionales del ejemplo: pueden faltar o ir vacías. */
+const OPTIONAL = new Set(['RISK_LIST']);
 /** La llave del agente vive solo en apps/api (§5); su uso temporal en scripts terminó el 2 dic. */
 const SCRIPTS_FORBIDDEN = /^AGENT_SECRET_KEY$/;
 const SERVER_FORBIDDEN = /^(ADMIN|SUPPLIER|AUDITOR)_SECRET_KEY$/;
@@ -45,7 +47,7 @@ function forbiddenFindings(state: EnvFileState): Finding[] {
 
 function emptyFindings(state: EnvFileState): Finding[] {
   return [...state.example.keys()]
-    .filter((name) => !state.actual.get(name))
+    .filter((name) => !state.actual.get(name) && !OPTIONAL.has(name))
     .map((name) => FILLED_LATER.has(name)
       ? finding('warn', 'ENV_PENDING', state.file, 'vacía; se completa en un bloque posterior', name)
       : finding('error', 'ENV_EMPTY', state.file, 'vacía', name));

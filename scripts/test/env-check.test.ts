@@ -17,6 +17,9 @@ describe('checkEnvFile', () => {
 
   it('marca como error una variable vacía', () => {
     assert.deepEqual(codes(state('apps/api/.env', { PORT: '' }, { PORT: '' })), ['error:ENV_EMPTY:PORT'], 'PORT vacía es error');
+    const example = parseEnv(readFileSync(new URL('../../apps/antifraud/.env.example', import.meta.url), 'utf8'));
+    assert.equal(example.get('RISK_LIST'), '', 'RISK_LIST figura en el ejemplo de antifraud, sin valor');
+    assert.deepEqual(checkEnvFile({ file: 'apps/antifraud/.env', ignored: true, exists: true, example: new Map([['RISK_LIST', '']]), actual: new Map() }), [], 'es opcional');
   });
 
   it('solo avisa si falta un valor que llega en un bloque posterior', () => {
