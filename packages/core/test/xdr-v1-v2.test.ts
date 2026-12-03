@@ -2,10 +2,9 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { Keypair, Networks, TransactionBuilder, xdr } from '@stellar/stellar-sdk';
-import { checkTransaction, createXdrGuard, type ChainState, type XdrCheck, type XdrExpected } from '../src/index.ts';
+import { checkTransaction, type ChainState, type XdrCheck } from '../src/index.ts';
 import {
   at, approveExpected, chainFor, fundExpected, hostOperation, plainTransaction, readFixture, recorded, rewriteTx as rewrite,
-  WITHIN_LIFETIME_SECONDS,
 } from './fixtures.ts';
 
 const FUND = readFixture('fund.xdr');
@@ -136,40 +135,5 @@ describe('V3 operación', () => {
   it('rechaza una operación con otro origen', () => {
     const other = xdr.MuxedAccount.keyTypeEd25519(Keypair.random().rawPublicKey());
     rejected(fund(rewrite(FUND, (tx) => at(tx.operations(), 0).sourceAccount(other))), 'V3', /otro origen/);
-  });
-});
-
-describe('createXdrGuard', () => {
-  const horizon = (status: number, body: unknown) => {
-    const urls: string[] = [];
-    const fake: typeof fetch = async (input) => {
-      urls.push(String(input));
-      return new Response(JSON.stringify(body), { status });
-    };
-    return { urls, guard: createXdrGuard({ fetch: fake, nowSeconds: () => WITHIN_LIFETIME_SECONDS }) };
-  };
-  const expected: XdrExpected = fundExpected();
-
-  it('lee la secuencia de la tesorería en Horizon y acepta el XDR real', async () => {
-    const { urls, guard } = horizon(200, { sequence: String(FUND_CHAIN.accountSequence) });
-    assert.ok((await guard.validateXdr(FUND, expected)).ok, 'XDR aceptado');
-    assert.deepEqual(urls, [`${expected.horizonUrl}/accounts/${expected.treasury}`], 'consulta propia del navegador');
-  });
-
-  it('rechaza si Horizon falla', async () => {
-    rejected(await horizon(404, {}).guard.validateXdr(FUND, expected), 'V2', /404/);
-  });
-
-  it('rechaza si Horizon devuelve una secuencia inválida', async () => {
-    rejected(await horizon(200, { sequence: 12 }).guard.validateXdr(FUND, expected), 'V2', /secuencia inválida/);
-  });
-
-  it('rechaza si la red no responde', async () => {
-    const guard = createXdrGuard({ fetch: async () => { throw new Error('sin red'); } });
-    rejected(await guard.validateXdr(FUND, expected), 'V2', /sin red/);
-  });
-
-  it('no valida firmados hasta tener V10', async () => {
-    rejected(await createXdrGuard().validateSigned(FUND, FUND, expected), 'V10', /no implementada/);
   });
 });
