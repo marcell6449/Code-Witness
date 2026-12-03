@@ -42,3 +42,13 @@ Hoy `packages/db` carga su `.env` en el script `test` y, si falta la variable, o
 Propuesta **no aplicada**: que sin la variable las suites **fallen**, salvo `SKIP_PG_TESTS=1`. A favor: una corrida en verde garantiza que PG se probó. En contra: quien no tenga PostgreSQL necesita la variable de escape para `pnpm test`.
 
 Precarga: `test/load-env.ts` en lugar de `--env-file-if-exists`, porque esa opción se añadió en Node 22.9 y el proyecto declara `>=22`; la precedencia es la misma (gana el entorno).
+
+## D5. Reserva huérfana en G5 (3 dic) — implementado; **revisión humana: pagos**
+
+Si el proceso cae, o `recordAction` falla, después de reservar, la reserva queda sin fila en `escrow_actions` y sin hash. La compuerta no cambia (el hito queda bloqueado). `scripts/resolve-reservation.ts` ahora la reconoce (`scripts/lib/orphan-reservation.ts`):
+
+- **Consume** si el hito ya figura liberado en el escrow.
+- **Libera** solo si: el escrow se leyó y el hito no está liberado; el ledger de RPC y el de Horizon pasaron la reserva en más de 900 s (maxTime del XDR de TW ≈ 300 s, E8); y Horizon, agotado desde la reserva, no tiene ninguna tx exitosa con origen `AGENT` que no esté registrada en `escrow_actions` (los pagos del propio hito no cuentan como explicación).
+- En cualquier otro caso **mantiene el bloqueo**. Sin `--apply` solo informa. Al aplicar, bloquea la fila del nonce y no toca nada si la reserva cambió.
+
+**Pendiente para los humanos:** ¿se acepta este criterio? Alternativa no aplicada: que la compuerta libere sola cuando falla `recordAction` (nada se envió), lo que cambia G5.

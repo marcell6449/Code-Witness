@@ -234,6 +234,14 @@ describe('compuerta: G5 y fail-closed', () => {
     }
   });
 
+  it('recordAction falla tras reservar → PAYMENT_UNCERTAIN, no envía y la reserva queda (huérfana)', async () => {
+    const w = await world(0);
+    w.recordError = new Error('BD caída');
+    assert.deepEqual(rulesOf(await release(w)), ['PAYMENT_UNCERTAIN']);
+    assert.ok(!w.log.includes('submit'), 'sin tx_hash guardado no se envía');
+    assert.ok(w.reserved.size > 0, 'la reserva se mantiene: la resuelve resolve-reservation');
+  });
+
   it('lectura que no responde, error de RPC o respuesta mal formada → GATE_UNAVAILABLE, no paga', async () => {
     for (const load of ['hang', new Error('RPC 503'), new Error('respuesta mal formada')] as const) {
       const w = await world(0);
