@@ -55,6 +55,8 @@ export function sdkCreate(apiKey: string): CreateMessage {
   return (params, options) => client.messages.create(params, options);
 }
 
-/** Fallos del proveedor que pueden pasar solos; el resto (clave, modelo, petición) exige a una persona. */
-export const isTransientLlmError = (error: unknown): boolean =>
+export const isTransientSdkError = (error: unknown): boolean =>
   error instanceof Anthropic.RateLimitError || error instanceof Anthropic.InternalServerError || error instanceof Anthropic.APIConnectionError;
+
+export const isRejectedSdkRequest = (error: unknown): boolean =>
+  error instanceof Anthropic.BadRequestError || error instanceof Anthropic.UnprocessableEntityError;
