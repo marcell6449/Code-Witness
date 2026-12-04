@@ -19,6 +19,7 @@ import { createRunService } from '../src/agent/run-service.ts';
 import { createRunServiceDeps } from '../src/agent/wiring.ts';
 import { createWitness, type LedgerPorts, type WitnessWiring } from '../src/gate/gate-wiring.ts';
 import { buildServer } from '../src/server.ts';
+import { releasedIndexes, releaseEnvelope } from './release-xdr.ts';
 import { createA15Deps, sponsorPending } from '../src/witness/a15-wiring.ts';
 import { runAttack, type AttackName } from '../src/witness/attacks.ts';
 import { createPolicyStore } from '../src/witness/policy-store.ts';
@@ -62,20 +63,22 @@ export function fakeLedger(): FakeLedger {
   return ledger;
 }
 
-export interface Escrow { id: string; milestones: MilestoneView[]; submitted: string[]; submitStatus: 'SUCCESS' | 'UNKNOWN'; afterSubmit: () => void }
+export interface Escrow {
+  id: string; milestones: MilestoneView[]; submitted: string[]; submitStatus: 'SUCCESS' | 'UNKNOWN'; afterSubmit: () => void;
+  /** Lo que "TW" responde a approve-and-release; la prueba de G5 lo cambia por un XDR hostil. */
+  buildRelease: (index: number) => string;
+}
 
 function newEscrow(): Escrow {
   const milestones = AMOUNTS.map((amount, index) => ({
     index, amount, receiver: keys.supplier.publicKey(), status: 'completed', evidence: '', approvalsTarget: index === 2 ? 2 : 1,
     approvedBy: [], disputed: false, resolved: false, released: false,
   }));
-  return { id: StrKey.encodeContract(randomBytes(32)), milestones, submitted: [], submitStatus: 'SUCCESS', afterSubmit: () => undefined };
-}
-
-function releaseXdr(index: number): string {
-  return new TransactionBuilder(new Account(keys.agent.publicKey(), '1'), { fee: '100', networkPassphrase: Networks.TESTNET })
-    .addOperation(Operation.manageData({ name: 'release', value: `${index}:${randomBytes(8).toString('hex')}` }))
-    .setTimeout(180).build().toXDR();
+  const id = StrKey.encodeContract(randomBytes(32));
+  return {
+    id, milestones, submitted: [], submitStatus: 'SUCCESS', afterSubmit: () => undefined,
+    buildRelease: (index) => releaseEnvelope({ contractId: id, signer: keys.agent.publicKey(), milestoneIndexes: [index] }),
+  };
 }
 
 /** Trustless Work SIMULADO: `submit` exige la firma de AGENT y solo entonces marca el hito liberado. */
@@ -86,17 +89,16 @@ function fakeTw(escrow: Escrow): Tw {
   });
   return {
     getEscrow: async () => view(),
-    buildApproveAndRelease: async (_id, index) => ({ unsignedXdr: releaseXdr(index) }),
+    buildApproveAndRelease: async (_id, index) => ({ unsignedXdr: escrow.buildRelease(index) }),
     buildDispute: async () => { throw new Error('sin disputa en este mundo'); },
     buildResolveDispute: async () => { throw new Error('sin resolución en este mundo'); },
     submit: async (signedXdr) => {
       const tx = new Transaction(signedXdr, Networks.TESTNET);
       const [signature] = tx.signatures;
       if (signature === undefined || !keys.agent.verify(tx.hash(), signature.signature())) throw new Error('sin la firma de AGENT');
-      const data = tx.operations[0];
-      const index = data?.type === 'manageData' ? Number(String(data.value).split(':')[0]) : -1;
+      const [index] = releasedIndexes(signedXdr);
       escrow.submitted.push(tx.hash().toString('hex'));
-      const target = escrow.milestones[index];
+      const target = index === undefined ? undefined : escrow.milestones[index];
       if (target !== undefined && escrow.submitStatus === 'SUCCESS') target.released = true;
       escrow.afterSubmit();
       return { hash: tx.hash().toString('hex'), status: escrow.submitStatus };

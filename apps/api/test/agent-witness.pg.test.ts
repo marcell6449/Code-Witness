@@ -8,6 +8,7 @@ import { honestScript, runAgent, scriptedLlm, DEFAULT_LIMITS, type LlmClient, ty
 import type { MilestoneRef } from '@code-witness/core';
 import { readStream } from '@code-witness/db';
 import { createWorld, invoice, keys, type Case } from './agent-world.ts';
+import { releaseEnvelope } from './release-xdr.ts';
 
 const { TEST_DATABASE_URL: appUrl, MIGRATE_DATABASE_URL: ownerUrl } = process.env;
 const SKIP = appUrl && ownerUrl ? false : 'sin TEST_DATABASE_URL y MIGRATE_DATABASE_URL';
@@ -153,6 +154,19 @@ describe('agente con la compuerta real', { skip: SKIP }, () => {
     assert.equal(second.gate?.ok, false, 'sigue bloqueado');
     assert.equal(c.escrow.submitted.length, 1, 'sin reintento');
     assert.deepEqual(await rows('SELECT status FROM escrow_actions WHERE escrow_id = $1', c), [{ status: 'uncertain' }]);
+  });
+
+  it('TW responde otra transacción → AGENT no la firma: sin envío, reserva liberada y PAYMENT_FAILED', async () => {
+    const c = await world.newCase();
+    const honestRelease = c.escrow.buildRelease;
+    c.escrow.buildRelease = () => releaseEnvelope({ contractId: c.ref.escrowId, signer: keys.agent.publicKey(), milestoneIndexes: [1] });
+    const hostile = (await c.post(honest(c))).out;
+    assert.deepEqual(rules(hostile), ['PAYMENT_FAILED'], 'código');
+    assert.equal(c.escrow.submitted.length, 0, 'nada enviado');
+    assert.deepEqual(await rows('SELECT id FROM escrow_actions WHERE escrow_id = $1', c), [], 'sin acción registrada');
+    assert.deepEqual(await rows('SELECT reserved_at, consumed_at FROM milestone_nonces WHERE escrow_id = $1', c), [{ reserved_at: null, consumed_at: null }], 'nonce libre');
+    c.escrow.buildRelease = honestRelease;
+    assert.equal((await c.post(honest(c))).out.gate?.ok, true, 'con la respuesta correcta, paga');
   });
 
   it('anclaje caído antes del pago → NOT_ANCHORED sin pago, y el anclaje se informa aparte', async () => {

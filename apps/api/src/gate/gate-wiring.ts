@@ -11,13 +11,13 @@ import {
   activePolicy, batchByRoot, consumeReservation, createAnchorStore, createMemoryStore, findNonce, insertAudit, latestReceipts,
   locateBatches, readStream, recordAction, releaseReservation, reserve, updateAction,
 } from '@code-witness/db';
-import { Networks, Transaction, TransactionBuilder } from '@stellar/stellar-sdk';
 import type pg from 'pg';
 import type { ApiConfig } from '../config.ts';
 import type { LoadSigners } from '../horizon.ts';
 import { createAgentDepsFactory } from './agent-deps.ts';
 import { createAntifraudClient } from './antifraud-client.ts';
 import type { GateConfig } from './gate-config.ts';
+import { signRelease } from './sign-release.ts';
 
 const GATE_TIMEOUT_MS = 30_000;
 const ANCHOR_CONFIRM_MS = 20_000;
@@ -62,10 +62,7 @@ function payment(s: Sources, tw: Tw): GateDeps['payment'] {
     readEvidence: async (ref: MilestoneRef) => milestoneOf(await tw.getEscrow(ref.escrowId), ref.milestoneIndex).evidence,
     buildSigned: async (ref) => {
       const { unsignedXdr } = await tw.buildApproveAndRelease(ref.escrowId, ref.milestoneIndex, s.gate.agent.publicKey());
-      const tx = TransactionBuilder.fromXDR(unsignedXdr, Networks.TESTNET);
-      if (!(tx instanceof Transaction)) throw new Error('approve-and-release no es una transacción v1');
-      tx.sign(s.gate.agent);
-      return { signedXdr: tx.toXDR(), txHash: tx.hash().toString('hex') };
+      return signRelease(unsignedXdr, ref, s.gate.agent, Math.floor(Date.now() / 1000));
     },
     recordAction: (ref, txHash, signedXdr) => recordAction(s.pool, ref, 'approve-and-release', txHash, signedXdr),
     updateAction: (id, status) => updateAction(s.pool, id, status),
