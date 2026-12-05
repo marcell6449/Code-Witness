@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "allow": [
+      "cron_create"
+    ],
+    "deny": [],
+    "defaultMode": "default"
+  }
+}

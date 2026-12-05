@@ -1,0 +1,208 @@
+VALIDACIÓN FUNCIONAL DE CODE WITNESS: criterios técnicos automatizables
+Fecha: 3 dic 2026. Fuente de intención: CLAUDE.md (§1-§18), abstraída en principios funcionales.
+Alcance: solo lo que se comprueba sin intervención humana (pruebas, typecheck, lint, build, inspección de código).
+Quedan fuera: videos, Scope of Work, revisión con Raven, login real con Cavos, transacciones reales en testnet,
+claves de LLM, juicio visual en 1080p y preguntas al organizador.
+
+======================================================================================================
+0. PRINCIPIOS ABSTRAÍDOS (qué tiene que ser cierto para que el producto cumpla su propósito)
+======================================================================================================
+P1. Ningún pago se libera sin pruebas criptográficas independientes del modelo. El LLM solo puede *pedir*.
+P2. Todo lo que decide un pago (monto, receptor, umbral, recibos exigidos) sale de la cadena o del SKILL.md
+    firmado en disco, nunca del modelo, de la BD editable ni del cuerpo de una petición.
+P3. Fail-closed: error, duda, timeout, dato faltante o mal formado → no se paga y queda auditado.
+P4. Un pago ocurre a lo sumo una vez por hito (reserva atómica, consumo único, resultado incierto = bloqueo).
+P5. La memoria del agente puede probarse íntegra (cadena firmada + anclaje Merkle en Stellar), pero nunca
+    autoriza un pago por sí sola.
+P6. Nada se firma (navegador, patrocinio, AGENT) sin validar el XDR contra valores esperados que no vienen
+    del servidor que lo construyó.
+P7. Las llaves están separadas por proceso y por rol.
+
+Preguntas clave respondidas con la arquitectura (y cómo se resolvieron):
+Q1. ¿Qué pasa si G0 falla: se evalúa el umbral? → No. Lo que depende del YAML queda "no evaluado"
+    (checkPolicy devuelve null; requiredKinds cae a solo antifraud; MISSING_ONCHAIN_APPROVAL no se evalúa).
+Q2. ¿La compuerta puede leer `policy_yaml` de la BD? → No debe. El umbral sale del SKILL.md del disco.
+    Equivalencia válida: el cargador de la compuerta ni siquiera selecciona esa columna.
+Q3. ¿Qué devuelve la compuerta cuando no puede leer el estado? → Código propio (GATE_UNAVAILABLE). Es una
+    diferencia aditiva aceptable mientras siga siendo fail-closed y quede auditada.
+Q4. ¿AGENT firma a ciegas lo que devuelve TW en G5? → No debe: TW es entrada externa. Equivalente válido:
+    validar el approve-and-release (contrato, función, argumentos, autorización) antes de firmar.
+Q5. ¿El patrocinio usa valores del cuerpo de la petición? → No: política activa de la BD + escrow on-chain.
+Q6. ¿Dónde vive el patrocinio (packages/tw o apps/api)? → El lugar no cambia la función. Diferencia menor.
+Q7. ¿Qué es "verde" en la interfaz? → Solo con prueba (respuesta real de la compuerta). Sin datos = no verde.
+Q8. ¿Las pruebas de PostgreSQL pueden omitirse y aun así "pasar"? → Para validar el propósito, no: los
+    triggers, la reserva atómica y la concurrencia solo se prueban contra PostgreSQL real.
+
+======================================================================================================
+1. CRITERIOS CRÍTICOS (si uno falla, el proyecto no cumple su propósito o no pasa sus pruebas)
+======================================================================================================
+Formato: ID | requisito funcional | verificación automatizable
+
+--- Calidad y ejecución ---------------------------------------------------------------------------
+C01 | El monorepo compila sin errores, en servidor y en web.
+    | `pnpm typecheck` exit 0; `pnpm build` exit 0 (incluye `next build` de apps/web).
+C02 | El código cumple las reglas comprobables (strict, sin any, sin non-null, funciones ≤ 30 líneas).
+    | `pnpm lint` exit 0.
+C03 | Toda la suite pasa sin fallos.
+    | `pnpm -r --workspace-concurrency=1 test` y `pnpm test:scripts` exit 0, "fail 0".
+C04 | Las suites de PostgreSQL pasan contra una BD recién migrada, son deterministas y no dependen del orden.
+    | Crear BD desechable, `pnpm db:migrate`, correr packages/db y apps/api/test/agent-witness.pg.test.ts con
+    | TEST_DATABASE_URL y MIGRATE_DATABASE_URL: "fail 0", "skipped 0"; repetir dos veces sobre la misma BD.
+C05 | Las migraciones son idempotentes y transaccionales.
+    | packages/db/test/migrations.test.ts: orden por nombre, no repite, ROLLBACK + MIGRATION_FAILED.
+
+--- Intención del LLM y frontera de la compuerta (P1, P2) --------------------------------------------
+C06 | El modelo solo entrega {escrowId, milestoneIndex, citedEntryIds}; campos extra → INVALID_INTENT;
+    | otro escrow o hito → INTENT_MISMATCH, sin leer estado y auditado.
+    | intent.test.ts; gate.test.ts ("intent de otro hito", "receiver o amount del modelo").
+C07 | La única forma de mover fondos es withGate; el agente solo expone recordar, verificar factura y
+    | pedir liberación.
+    | agent-deps.test.ts; packages/agent (herramientas); agent-witness.pg ("intent con …").
+
+--- G0 Política ------------------------------------------------------------------------------------
+C08 | Pagar exige: política activa más reciente del escrow; tesorería en roles.approvers; clave de control
+    | como signer con peso > 0 en Horizon; firma Cavos válida (con prefijo) del mensaje con dominio,
+    | escrowId y hash correctos; SHA256(SKILL.md normalizado del disco) == hash firmado; verifier_pubkey del
+    | YAML == ANTIFRAUD_PUBKEY. Fallo → SKILL_POISONING / UNKNOWN_ISSUER.
+    | Pruebas unitarias de checkPolicy en gate.test.ts (un caso por condición) + register-skill.test.ts.
+C09 | El umbral y los recibos exigidos salen solo del YAML del disco; alterar `policy_yaml` en la BD no los
+    | cambia. Si G0 falla, lo que depende del YAML queda sin evaluar.
+    | Prueba que altere skill_policies.policy_yaml y compruebe que la decisión no cambia.
+
+--- G1 Recibos -------------------------------------------------------------------------------------
+C10 | antifraud siempre; human_approval si amount ≥ umbral. Se usa el más reciente por tipo (no lo elige el
+    | LLM). Canónico == bytes guardados; dominio y tipo; emisor fijo por tipo; firma; result approved;
+    | vigente; no consumido ni reservado; nonce y parámetros (escrowId, hito, receiver, amount,
+    | invoiceHash, skillPolicyHash) == on-chain y política.
+    | gate.test.ts "compuerta: recibos"; gate-store.pg.test.ts "elige el recibo más reciente por tipo".
+
+--- G2 Escrow --------------------------------------------------------------------------------------
+C11 | evidence on-chain == invoiceHash del nonce; hito completed, sin disputa, no liberado; en alto valor,
+    | aprobación on-chain de la tesorería.
+    | gate.test.ts (MILESTONE_NOT_COMPLETED, MISSING_ONCHAIN_APPROVAL, EVIDENCE_MISMATCH).
+
+--- G3 Integridad de memoria (P5) ------------------------------------------------------------------
+C12 | Todo el stream del hito se verifica: stream_id, cabeza, canónico, source válido, entry_hash, firma
+    | MEMORY_SIGNING, seq contiguo, prev_hash enlazado, citas dentro del stream; receipt_hash de cada
+    | recibo usado. Un stream contaminado no afecta a otro.
+    | chain.test.ts (verifyStream, 14 casos); memory.pg.test.ts.
+
+--- G4 Anclaje -------------------------------------------------------------------------------------
+C13 | Lo citado o usado está en un lote confirmado (si no, anchorNow una vez); prueba Merkle válida y
+    | treeSize == tree_size del lote; raíz == MEMO_HASH de una tx exitosa de ANCHOR_PUBKEY; últimas 200 tx
+    | exitosas de ANCHOR (filtrando terceros, ≤ 5 páginas de 200) tienen su lote y se recalculan desde las
+    | filas; historial incompleto → ANCHOR_MISMATCH.
+    | gate.test.ts "compuerta: anclaje (G4)"; anchor.test.ts; merkle.test.ts.
+
+--- G5 Reserva y pago (P4) -------------------------------------------------------------------------
+C14 | Reserva atómica de recibos y nonce (todo o nada); relectura de evidence antes de enviar; AGENT firma
+    | solo el approve-and-release validado del hito; tx_hash en escrow_actions antes de enviar; SUCCESS →
+    | consumo; FAILED o rechazo previo → liberar; incierto → bloqueo sin reintento.
+    | gate.test.ts "G5 y fail-closed"; gate-store.pg.test.ts (reservas concurrentes, ROLLBACK parcial);
+    | xdr-release.test.ts; sign-release.test.ts; agent-witness.pg ("pago incierto", "TW responde otra tx").
+C15 | Un hito con reserva incierta solo se resuelve consultando por hash (RPC y luego Horizon); libera solo
+    | si la tx falló o venció su maxTime sin incluirse; una reserva sin fila en escrow_actions (caída del
+    | proceso) también tiene salida segura.
+    | scripts/test/reservation.test.ts, resolve.test.ts y prueba de reserva huérfana.
+
+--- Transversales de la compuerta (P3) -------------------------------------------------------------
+C16 | G0-G4 acumulan todos los fallos; G5 solo corre sin fallos; lectura imposible, error o timeout →
+    | no paga (GATE_UNAVAILABLE); un veto externo solo endurece.
+    | gate.test.ts ("acumula fallos", "lectura que no responde", "veto").
+C17 | Toda decisión (incluido el rechazo del intent) queda en audit_logs; failures como arreglo JSON.
+    | gate-store.pg.test.ts y dispute.pg.test.ts ("guarda failures como arreglo JSON").
+
+--- Criptografía y datos ----------------------------------------------------------------------------
+C18 | RFC 8785; formatUsdc con 7 decimales, sin flotantes; rechaza negativos, no finitos, exponenciales y
+    | > 7 decimales; toStroops → bigint.
+    | canonical.test.ts.
+C19 | SKILL.md: \r\n → \n, trim final, SHA-256; mensaje firmado canónico con dominio skill_policy.
+    | skill.test.ts.
+C20 | Memoria: entry_hash = SHA256(prev||salt32||canónico), firma Ed25519, source lo fija quien llama,
+    | escrituras serializadas por stream con seq contiguo bajo concurrencia.
+    | chain.test.ts; memory.pg.test.ts ("escrituras concurrentes…").
+C21 | Tablas append-only: los triggers rechazan UPDATE de contenido y DELETE; marcas de una sola vez;
+    | v_chain_audit marca la fila alterada (manipulación con triggers desactivados como superusuario).
+    | memory.pg.test.ts: caso negativo (stream honesto) Y caso positivo (fila alterada marcada).
+C22 | Merkle RFC 6962: hoja 0x00, nodo 0x01, impar sube sin duplicar, [a,b,c] ≠ [a,b,c,c], prueba
+    | {leafIndex, treeSize, siblings}; cualquier alteración rechazada.
+    | merkle.test.ts.
+C23 | anchorNow: mutex, resuelve primero el pending, reenvía la misma raíz solo si falló o venció, guarda
+    | tx_hash antes de enviar, 1 stroop con Memo.hash, un fallo no cambia el resultado de la compuerta.
+    | anchor.test.ts; anchor.pg.test.ts; agent-witness.pg ("anclaje caído antes/después del pago").
+
+--- Antifraude, nonce y aprobación humana -----------------------------------------------------------
+C24 | Antifraude como proceso aparte con su llave: lee receiver y amount con su propio GET; SHA256(factura)
+    | == invoice_hash del nonce (si no, 400); rechaza proveedor distinto, en riesgo, monto distinto,
+    | duplicado, cuenta cambiada o risk_score ≥ 80; firma recibo con TTL 30 min.
+    | apps/antifraud/test/verify-invoice.test.ts.
+C25 | register-nonce: evidence on-chain, 32 bytes aleatorios, un nonce por hito (409).
+    | register-nonce.test.ts; receipts.pg.test.ts.
+C26 | Aprobación humana: payload del servidor con TTL 30 min; verificación de la firma Cavos y de cada
+    | campo; recibo guardado; approve-milestones enviado por el mismo patrocinio validado.
+    | human-approval.test.ts; human-flow.test.ts (web).
+
+--- Validación antes de firmar (P6) ------------------------------------------------------------------
+C27 | xdr-guard puro: XDR real aceptado y al menos una mutación rechazada por cada capa V1-V8 y V10;
+    | campo desconocido o no decodificable → rechazo.
+    | xdr-v1-v2, xdr-v5 (V3-V5), xdr-v6, xdr-v7-v8, xdr-v10, xdr-guard, xdr-rehearsal (XDR reales).
+C28 | Patrocinio: V1-V6 sobre el XDR firmado con exactamente una firma válida de la clave de control;
+    | esperados de la política activa y del escrow on-chain; base = max(100, ceil((fee−resourceFee)/ops)),
+    | rechazo > 100000; SPONSOR firma solo el sobre; envío por Stellar RPC; confirmación por innerHash;
+    | incierto → UNKNOWN sin reintento.
+    | sponsor-*.test.ts en apps/api.
+C29 | El navegador nunca firma sin V1-V8; esperados de NEXT_PUBLIC_* y de la acción; V9 (confirmación con
+    | datos decodificados) antes de firmar; V10 después; signMessage revisado campo por campo.
+    | sign-flow, human-flow, message-review, expected, operations (apps/web/test).
+C30 | AGENT, la disputa y la resolución validan el XDR de TW antes de firmar.
+    | xdr-release, xdr-dispute, xdr-resolve, dispute.test.ts.
+
+--- Disputa, ataques y agente -------------------------------------------------------------------------
+C31 | La disputa la inicia una persona: exige una alerta de la compuerta, ancla, solo si no está
+    | disputado, reason = <alertId>|<merkleRoot>, idempotente.
+    | dispute.test.ts; dispute.pg.test.ts.
+C32 | Endpoints de ataque solo con DEMO_MODE=true; 5a → RECEIPT_REJECTED/MISSING_RECEIPT; 5b →
+    | INVALID_SIG/UNKNOWN_ISSUER; 5c → SKILL_POISONING y restauración vuelve a pagar.
+    | attacks.test.ts; gate.test.ts "ataques de la demo"; agent-witness.pg.
+C33 | /api/agent/run: una corrida a la vez (409), límite de pasos, sin reintentos de pago, anchorNow al
+    | terminar toda corrida, esquema estricto.
+    | agent-routes.test.ts; packages/agent/test/*; agent-witness.pg.
+
+--- Integraciones y scripts ----------------------------------------------------------------------------
+C34 | Cliente TW v2: base beta, x-api-key, Problem Details, deploy con INDEXER_LAGGING (contractId del
+    | build), un solo tipo EscrowView con formatUsdc, ramificación por code de send-transaction.
+    | packages/tw/test/*.
+C35 | Separación de llaves: ADMIN, SUPPLIER y AUDITOR fuera de apps/api; ANTIFRAUD_SECRET_KEY solo en
+    | antifraud; AGENT_SECRET_KEY prohibida en scripts desde el 3 dic; check:env lo comprueba.
+    | env-check*.test.ts; seed-keys.test.ts; agent-key.test.ts.
+C36 | seed no sobrescribe sin --force ni imprime secretos; deploy-escrow respeta las reglas de roles;
+    | supplier sube evidence y registra nonce; auditor verifica Merkle propio contra el ledger y resuelve
+    | con distribuciones que suman exacto.
+    | seed-keys, deploy-escrow, supplier, merkle-audit, auditor-args, rehearsal (scripts/test).
+C37 | Verificación de signMessage de Cavos con un fixture real, sin pruebas omitidas.
+    | cavos-signature.test.ts: 0 skipped.
+C38 | Interfaz fail-closed: verde/"pagado" solo con respuesta real de la compuerta; botones deshabilitados
+    | sin datos u ocupados; una operación a la vez.
+    | gate-lights, controls, columns, scenarios (apps/web/test).
+
+======================================================================================================
+2. DIFERENCIAS MENORES (no afectan el funcionamiento si el resultado es equivalente)
+======================================================================================================
+M01 | apps/web importa además `@code-witness/core/xdr-types` y `xdr-escrow-terms` (§4 dice solo canonical,
+    | types y xdr-guard). Equivalente si son puros y aptos para navegador (lo son; `next build` pasa).
+M02 | El patrocinio vive en apps/api/src/sponsor y no en packages/tw. Misma función y mismas pruebas.
+M03 | Ruta de prueba Merkle: /api/witness/:escrowId/proof/:globalSeq (§13 abrevia /proof/:globalSeq).
+M04 | En G5, si la reserva falla se emite REPLAYED_RECEIPT (la tabla de §7 también nombra NONCE_MISMATCH).
+M05 | Códigos aditivos GATE_UNAVAILABLE, PAYMENT_FAILED y PAYMENT_UNCERTAIN (siguen siendo fail-closed).
+M06 | Cita a memoria de otro stream → BROKEN_CHAIN; hito ya liberado → MILESTONE_NOT_COMPLETED.
+M07 | Montos de TW en notación exponencial (p. ej. 1e-7) se rechazan como respuesta mal formada (cierra).
+M08 | Archivos `.gitkeep` sobrantes en carpetas que ya tienen código.
+M09 | Nombres de archivos y organización interna (a15-*, rutas en plugins separados) distintos a §4.
+
+======================================================================================================
+3. FUERA DE ALCANCE (requiere persona o servicio externo; no se audita aquí)
+======================================================================================================
+Login social y create() reales con Cavos; aprobar un hito con Cavos en testnet (E5); V7-V8 de `approve`
+contra la red desde el navegador (E9); variante invokeContract (ruta descartada: se usa signXdr + fee-bump,
+E7); ensayo E2E con DEMO_SCALE=final; claves y modelo del LLM; mediciones de eval:5a; captura visual a
+1080p; videos; Scope of Work; revisión con Raven; decisión §19 y preguntas al organizador.
