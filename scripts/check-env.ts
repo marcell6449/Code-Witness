@@ -1,37 +1,52 @@
-// Verifica variables de .env (sin mostrar valores) y que lo sensible esté ignorado por git.
+// Verifica el .env de cada proceso contra su .env.example sin mostrar valores (reglas en lib/env-check.ts).
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { checkEnvFile, checkRootEnv, type EnvFileState, type Finding, PROCESS_ENVS, type ProcessEnv } from './lib/env-check.ts';
+import { parseEnv } from './lib/env-file.ts';
+import { createLogger } from './lib/log.ts';
+import { checkScale } from './lib/scale-check.ts';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-const read = (file: string): Map<string, string> =>
-  new Map(readFileSync(root + file, 'utf8').split(/\r?\n/).flatMap((line) => {
-    const match = /^([A-Z_]+)=(.*)$/.exec(line);
-    return match ? [[match[1]!, match[2]!] as [string, string]] : [];
-  }));
+const readVars = (path: string): Map<string, string> => (existsSync(root + path) ? parseEnv(readFileSync(root + path, 'utf8')) : new Map());
 
-let ok = true;
-for (const path of ['.env', 'keys/testnet.json', 'docs-cache/x', 'apps/api/.env', 'scripts/.env', 'packages/db/.env', 'apps/web/.env.local']) {
+function isIgnored(path: string): boolean {
   try {
     execFileSync('git', ['check-ignore', '-q', path], { cwd: root });
+    return true;
   } catch {
-    ok = false;
-    console.error('NO ignorado por git:', path);
+    return false; // check-ignore sale con 1 cuando el archivo no está ignorado
   }
 }
-if (!existsSync(root + '.env')) {
-  ok = false;
-  console.error('Falta .env (copia .env.example)');
-} else {
-  const env = read('.env');
-  for (const name of read('.env.example').keys()) {
-    if (env.get(name)) continue;
-    if (name === 'CAVOS_API_KEY') console.warn('opcional vacía:', name);
-    else {
-      ok = false;
-      console.error('vacía:', name);
-    }
-  }
+
+function readState(file: ProcessEnv): EnvFileState {
+  const example = file.replace(/\.env(\.local)?$/, '.env.example');
+  return { file, ignored: isIgnored(file), exists: existsSync(root + file), example: readVars(example), actual: readVars(file) };
 }
-console.log(ok ? 'entorno correcto' : 'entorno incompleto');
-process.exit(ok ? 0 : 1);
+
+/** SKILL_FILE_PATH es relativo a apps/api (config.ts). */
+function readSkill(path: string | undefined): string | null | undefined {
+  if (!path) return undefined;
+  const file = resolve(root, 'apps/api', path);
+  return existsSync(file) ? readFileSync(file, 'utf8') : null;
+}
+
+function scaleFindings(): Finding[] {
+  const web = readVars('apps/web/.env.local');
+  return checkScale({
+    scriptsScale: readVars('scripts/.env').get('DEMO_SCALE'),
+    webScale: web.get('NEXT_PUBLIC_DEMO_SCALE'),
+    webSkillHash: web.get('NEXT_PUBLIC_SKILL_POLICY_HASH'),
+    skill: readSkill(readVars('apps/api/.env').get('SKILL_FILE_PATH')),
+  });
+}
+
+const findings: Finding[] = [
+  ...checkRootEnv(existsSync(root + '.env')), ...PROCESS_ENVS.flatMap((file) => checkEnvFile(readState(file))), ...scaleFindings(),
+];
+const log = createLogger('check-env');
+findings.forEach(({ level, code, ...fields }) => log(level, code, fields));
+const ok = findings.every((item) => item.level !== 'error');
+log(ok ? 'info' : 'error', ok ? 'ENV_OK' : 'ENV_INCOMPLETE', { errors: findings.filter((item) => item.level === 'error').length });
+process.exitCode = ok ? 0 : 1;

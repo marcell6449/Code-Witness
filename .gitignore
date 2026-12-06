@@ -9,3 +9,10 @@ node_modules/
 *.zip
 .claude/settings.local.json
 .claude/worktrees/
+*.tsbuildinfo
+.progreso/
+
+# Respaldo de SKILL.md que crea el ataque skill-poison
+*.bak
+
+scripts/out/

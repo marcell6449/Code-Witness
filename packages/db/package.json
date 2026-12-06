@@ -10,6 +10,10 @@
     "@types/pg": "^8.11.0"
   },
   "dependencies": {
-    "pg": "^8.23.0"
+    "pg": "^8.23.0",
+    "@code-witness/core": "workspace:*"
+  },
+  "scripts": {
+    "test": "node --import tsx --import ./test/load-env.ts --test --test-concurrency=1 \"test/*.test.ts\""
   }
 }

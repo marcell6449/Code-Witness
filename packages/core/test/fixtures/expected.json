@@ -1,0 +1,91 @@
+{
+  "contractId": "CCCUVPGCSROCGV7LXDYYWMLQZ5TG7ORMC3SFYWFJRG7IOLUAI6A4AHF5",
+  "treasury": "GBGSNPWKC33YQRHO75UO5CI572DSUHZJ23DB7QQ6JTW4AQL2VC6TES6M",
+  "agent": "GBNJ6JN4MI6TSMY4HTE2A4OANUCIEXQVCDFHOWV4PISXHOUJ6WNUNKSH",
+  "auditor": "GARXQUOQ4DNTTMQUDABTITZTNJ2SSGVH3IKRXG6DBK3NM4UZN7GCQDZD",
+  "supplier": "GDEDYZLG5UW4TJGGYICPQSR5DRLD2UDUTAGX533GS2SVII2IF2PGXG7D",
+  "usdcSac": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+  "amount": "1.0000000",
+  "escrow": {
+    "engagementId": "fixture-1",
+    "title": "Fixture",
+    "description": "Fixture testnet",
+    "platformFee": 0,
+    "receiverMemo": 0,
+    "trustlineContract": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+    "roles": {
+      "admin": "GDY2RUUO34D5UQ4Z34XNHALHFLIAGQUZCDUNIGLQ3R5IITTZOH4AV56N",
+      "platform": "GBT7L4HARTRWBLV5QTCMWE265ODF5NCJDNHEJEGCBOZ6VAP5EAPHWY2B",
+      "approvers": [
+        "GBNJ6JN4MI6TSMY4HTE2A4OANUCIEXQVCDFHOWV4PISXHOUJ6WNUNKSH",
+        "GBGSNPWKC33YQRHO75UO5CI572DSUHZJ23DB7QQ6JTW4AQL2VC6TES6M"
+      ],
+      "serviceProviders": [
+        "GDEDYZLG5UW4TJGGYICPQSR5DRLD2UDUTAGX533GS2SVII2IF2PGXG7D"
+      ],
+      "releaseSigners": [
+        "GBNJ6JN4MI6TSMY4HTE2A4OANUCIEXQVCDFHOWV4PISXHOUJ6WNUNKSH"
+      ],
+      "disputeResolvers": [
+        "GARXQUOQ4DNTTMQUDABTITZTNJ2SSGVH3IKRXG6DBK3NM4UZN7GCQDZD"
+      ],
+      "observers": []
+    },
+    "milestones": [
+      {
+        "description": "h1",
+        "amount": "0.3000000",
+        "receiver": "GDEDYZLG5UW4TJGGYICPQSR5DRLD2UDUTAGX533GS2SVII2IF2PGXG7D",
+        "status": "pending",
+        "evidence": "",
+        "approvals": {
+          "target": 1,
+          "approvalCount": 0,
+          "approvedBy": []
+        },
+        "dispute": {
+          "isDisputed": false,
+          "reason": "",
+          "resolved": false
+        },
+        "released": false
+      },
+      {
+        "description": "h2",
+        "amount": "0.3000000",
+        "receiver": "GDEDYZLG5UW4TJGGYICPQSR5DRLD2UDUTAGX533GS2SVII2IF2PGXG7D",
+        "status": "pending",
+        "evidence": "",
+        "approvals": {
+          "target": 1,
+          "approvalCount": 0,
+          "approvedBy": []
+        },
+        "dispute": {
+          "isDisputed": false,
+          "reason": "",
+          "resolved": false
+        },
+        "released": false
+      },
+      {
+        "description": "h3",
+        "amount": "0.4000000",
+        "receiver": "GDEDYZLG5UW4TJGGYICPQSR5DRLD2UDUTAGX533GS2SVII2IF2PGXG7D",
+        "status": "pending",
+        "evidence": "",
+        "approvals": {
+          "target": 2,
+          "approvalCount": 0,
+          "approvedBy": []
+        },
+        "dispute": {
+          "isDisputed": false,
+          "reason": "",
+          "resolved": false
+        },
+        "released": false
+      }
+    ]
+  }
+}

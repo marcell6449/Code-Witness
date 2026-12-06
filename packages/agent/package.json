@@ -7,6 +7,14 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.16.0",
+    "@code-witness/contracts": "workspace:*",
     "@code-witness/core": "workspace:*"
+  },
+  "scripts": {
+    "test": "node --import tsx --test \"test/*.test.ts\""
+  },
+  "devDependencies": {
+    "@stellar/stellar-sdk": "^16.4.1"
   }
 }

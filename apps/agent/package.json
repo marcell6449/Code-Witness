@@ -1,9 +1,0 @@
-{
-  "name": "@code-witness/agent-app",
-  "version": "0.0.0",
-  "private": true,
-  "type": "module",
-  "dependencies": {
-    "@code-witness/contracts": "workspace:*"
-  }
-}

@@ -1,9 +1,13 @@
 // Contratos A <-> B. No se cambian sin avisar a la otra persona.
 // Formatos: JSON; montos string con 7 decimales; hashes y nonces hex de 64;
 // XDR y firmas base64; fechas ISO 8601 UTC; CORS solo http://localhost:3000.
-import type { AgentReleaseIntent, GateResult, MemoryKind, ReceiptPayload, ReceiptResult } from '@code-witness/core';
+import type { Distribution, GateFailure, GateResult,MemoryKind, MemorySource, MilestoneRef, ReceiptPayload, ReceiptResult } from '@code-witness/core';
 
-export type { AgentReleaseIntent, GateFailure, GateResult, MemoryKind, ReceiptPayload, ReceiptResult } from '@code-witness/core';
+export type { AgentReleaseIntent, GateFailure, GateResult, MemoryKind, MemorySource, MilestoneRef, ReceiptPayload, ReceiptResult } from '@code-witness/core';
+export type {
+  ApproveExpected, Distribution, EscrowMilestoneTerms, EscrowRoles, EscrowTerms, FundExpected, ResolveExpected,
+  XdrCheck, XdrContext, XdrExpected, XdrGuard, XdrLayer,
+} from '@code-witness/core';
 
 export interface ApiError { error: { code: string; message: string } }
 
@@ -13,37 +17,46 @@ export interface MilestoneView {
 }
 export interface EscrowView { contractId: string; roles: Record<string, string | string[]>; balance: string; milestones: MilestoneView[] }
 
+/** SKILL.md que hay ahora en el disco del servidor: su umbral y si es el que firmó la tesorería. */
+export interface SkillView { highValueThreshold: string; matchesPolicy: boolean }
+
 /** B implementa, A consume. */
 export interface Tw {
   getEscrow(id: string): Promise<EscrowView>;
   buildApproveAndRelease(id: string, i: number, signer: string): Promise<{ unsignedXdr: string }>;
   buildDispute(id: string, i: number, signer: string, reason: string): Promise<{ unsignedXdr: string }>;
+  buildResolveDispute(id: string, i: number, signer: string, distributions: Distribution[]): Promise<{ unsignedXdr: string }>;
   submit(signedXdr: string): Promise<{ hash: string; status: 'SUCCESS' | 'FAILED' | 'UNKNOWN' }>;
 }
 
-export type GateCheck = { id: 'G0' | 'G1' | 'G2' | 'G3' | 'G4' | 'G5'; status: 'ok' | 'fail' | 'skipped' };
+/** `codes`: fallos levantados en esa regla (solo con status 'fail'). */
+export type GateCheck = { id: 'G0' | 'G1' | 'G2' | 'G3' | 'G4' | 'G5'; status: 'ok' | 'fail' | 'skipped'; codes?: GateFailure['rule'][] };
 export type RunGate = GateResult & { checks: GateCheck[]; releaseTxHash?: string };
 
-/** A implementa, B consume. */
+/**
+ * A implementa, B consume. Se crea una por corrida con el hito que pidió el operador.
+ * - remember: `source` lo fija el código del agente según de dónde salió el dato (factura, herramienta,
+ *   modelo o persona), nunca el modelo; se guarda dentro del payload, que no puede traer su propio `source`.
+ * - requestRelease: recibe la salida cruda del modelo. Esquema estricto (INVALID_INTENT) y mismo escrow e
+ *   hito que `run` (INTENT_MISMATCH); el rechazo queda en audit_logs como cualquier bloqueo.
+ *   `veto` (opcional) solo puede endurecer: se acumula como un fallo más, G0-G4 se evalúan y G5 no corre.
+ */
 export interface AgentDeps {
-  remember(escrowId: string, i: number, kind: MemoryKind, payload: Record<string, unknown>): Promise<{ entryId: number }>;
-  verifyInvoice(escrowId: string, i: number, invoiceRaw: string): Promise<{ receiptId: number; result: ReceiptResult; reasons: string[] }>;
-  requestRelease(intent: AgentReleaseIntent): Promise<RunGate>;
+  remember(kind: MemoryKind, source: MemorySource, payload: Record<string, unknown>): Promise<{ entryId: number }>;
+  verifyInvoice(invoiceRaw: string): Promise<{ receiptId: number; result: ReceiptResult; reasons: string[] }>;
+  requestRelease(rawIntent: unknown, veto?: GateFailure): Promise<RunGate>;
 }
+export type CreateAgentDeps = (run: MilestoneRef) => AgentDeps;
 
-/** core/xdr-guard: A implementa, B consume. */
-export interface XdrExpected {
-  action: 'fund' | 'approve'; contractId: string; treasury: string; milestoneIndex?: number; amount?: string;
-  escrow: EscrowView; rpcUrl: string; horizonUrl: string;
-}
-export type XdrLayer = 'V1' | 'V2' | 'V3' | 'V4' | 'V5' | 'V6' | 'V7' | 'V8' | 'V10';
-export type XdrCheck = { ok: true; summary: Record<string, string> } | { ok: false; layer: XdrLayer; detail: string };
-export interface XdrGuard {
-  validateXdr(xdr: string, expected: XdrExpected): Promise<XdrCheck>;
-  validateSigned(unsignedXdr: string, signedXdr: string, expected: XdrExpected): Promise<XdrCheck>;
-}
-
-type MilestoneRef = { escrowId: string; milestoneIndex: number };
+/** Anclaje al terminar cada corrida del agente (con el mutex de anchorNow). Un fallo no cambia el resultado de la compuerta. */
+export type RunAnchor =
+  | { status: 'confirmed'; merkleRoot: string; txHash: string }
+  | { status: 'nothing_to_anchor' }
+  | { status: 'failed'; code: string; message: string };
+/** Línea del log del agente que muestra la UI. */
+export interface RunEvent { at: string; type: string; text: string }
+/** Parada de la corrida por una regla del agente (no de la compuerta). `code` es estable. */
+export interface RunStop { code: string; message: string }
 type Submitted = { hash: string; status: 'SUCCESS' | 'FAILED' | 'UNKNOWN' };
 
 /** apps/api (:4001). owner indica quien lo implementa. */
@@ -55,9 +68,10 @@ export interface ApiContract {
   'POST /api/milestones/register-nonce': { owner: 'A'; in: MilestoneRef; out: { nonce: string; invoiceHash: string } };
   'GET /api/escrows/human-approval/challenge': { owner: 'A'; in: MilestoneRef; out: { payload: ReceiptPayload; canonical: string } };
   'POST /api/escrows/human-approval': { owner: 'A'; in: { canonical: string; signature: string; controlPubkey: string; signedXdr: string }; out: Submitted & { receiptId: number } };
-  'POST /api/agent/run': { owner: 'B'; in: MilestoneRef & { invoiceRaw: string }; out: { events: { at: string; type: string; text: string }[]; gate: RunGate | null } };
+  'POST /api/agent/run': { owner: 'B'; in: MilestoneRef & { invoiceRaw: string }; out: { events: RunEvent[]; gate: RunGate | null; anchor: RunAnchor; stop?: RunStop } };
   'POST /api/escrows/dispute': { owner: 'B'; in: MilestoneRef; out: { hash: string; reason: string } };
-  'GET /api/witness/:escrowId': { owner: 'A'; in: { escrowId: string }; out: { escrow: EscrowView; policy: unknown; memories: unknown[]; receipts: unknown[]; audits: unknown[]; anchors: unknown[] } };
+  'GET /api/witness/:escrowId': { owner: 'A'; in: { escrowId: string }; out: { escrow: EscrowView; policy: unknown; skill: SkillView | null; memories: unknown[]; receipts: unknown[]; audits: unknown[]; anchors: unknown[] } };
+  'GET /api/demo': { owner: 'A'; in: Record<string, never>; out: { demoMode: boolean } };
   'GET /api/witness/:escrowId/proof/:globalSeq': { owner: 'A'; in: { escrowId: string; globalSeq: number }; out: { leafIndex: number; treeSize: number; siblings: string[]; root: string; txHash: string } };
   'POST /api/attacks/:name': { owner: 'A'; in: MilestoneRef; out: { ok: true } };
 }
