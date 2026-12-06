@@ -14,6 +14,6 @@
     "@code-witness/core": "workspace:*"
   },
   "scripts": {
-    "test": "node --import tsx --test \"test/*.test.ts\""
+    "test": "node --import tsx --import ./test/load-env.ts --test --test-concurrency=1 \"test/*.test.ts\""
   }
 }

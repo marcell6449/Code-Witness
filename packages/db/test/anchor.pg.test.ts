@@ -3,21 +3,24 @@
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { after, before, describe, it } from 'node:test';
-import { Keypair, StrKey } from '@stellar/stellar-sdk';
+import { Keypair } from '@stellar/stellar-sdk';
 import { checkBatch, createMemoryWriter, leafHash, proofOf, verifyProof } from '@code-witness/core';
 import type pg from 'pg';
 import { createAnchorStore, createMemoryStore, createPool, readBatchLeaves } from '../src/index.ts';
+import { createEscrowTracker } from './pg-cleanup.ts';
+import { pgSkip } from './pg-env.ts';
 
 const url = process.env.TEST_DATABASE_URL;
+const escrows = createEscrowTracker(url);
 
-describe('lotes de anclaje en PostgreSQL', { skip: url === undefined ? 'sin TEST_DATABASE_URL' : false }, () => {
+describe('lotes de anclaje en PostgreSQL', { skip: pgSkip('lotes de anclaje en PostgreSQL', url) }, () => {
   let pool: pg.Pool;
   before(() => { pool = createPool(url ?? ''); });
-  after(() => pool.end());
+  after(async () => { await escrows.cleanup(); await pool.end(); });
 
   it('crea el lote con las filas sin batch_id, las marca y el lote se recalcula', async () => {
     const writer = createMemoryWriter({ store: createMemoryStore(pool), signer: Keypair.random(), randomBytes: (size) => new Uint8Array(randomBytes(size)) });
-    const ref = { escrowId: StrKey.encodeContract(randomBytes(32)), milestoneIndex: 0 };
+    const ref = { escrowId: escrows.next(), milestoneIndex: 0 };
     const written = await writer.remember(ref, 'evidence', 'invoice', { invoice: 'x' });
     const store = createAnchorStore(pool);
     while ((await store.pendingBatch()) !== null) {

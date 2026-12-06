@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import { checkEnvFile, checkRootEnv, type EnvFileState, type ProcessEnv } from '../lib/env-check.ts';
+import { parseEnv } from '../lib/env-file.ts';
 
 function state(file: ProcessEnv, example: Record<string, string>, actual: Record<string, string>, extra: Partial<EnvFileState> = {}): EnvFileState {
   return { file, ignored: true, exists: true, example: new Map(Object.entries(example)), actual: new Map(Object.entries(actual)), ...extra };
@@ -17,8 +19,23 @@ describe('checkEnvFile', () => {
     assert.deepEqual(codes(state('apps/api/.env', { PORT: '' }, { PORT: '' })), ['error:ENV_EMPTY:PORT'], 'PORT vacía es error');
   });
 
+  it('apps/antifraud/.env.example declara RISK_LIST sin valor', () => {
+    const example = parseEnv(readFileSync(new URL('../../apps/antifraud/.env.example', import.meta.url), 'utf8'));
+    assert.equal(example.get('RISK_LIST'), '', 'declarada y vacía');
+  });
+
+  it('RISK_LIST es opcional: ausente o vacía no es hallazgo', () => {
+    assert.deepEqual(codes(state('apps/antifraud/.env', { RISK_LIST: '' }, {})), [], 'antifraud arranca sin lista de riesgo');
+  });
+
   it('solo avisa si falta un valor que llega en un bloque posterior', () => {
-    assert.deepEqual(codes(state('apps/api/.env', { ESCROW_CONTRACT_ID: '' }, {})), ['warn:ENV_PENDING:ESCROW_CONTRACT_ID'], 'debe ser aviso');
+    const found = codes(state('apps/web/.env.local', { NEXT_PUBLIC_ESCROW_CONTRACT_ID: '' }, {}));
+    assert.deepEqual(found, ['warn:ENV_PENDING:NEXT_PUBLIC_ESCROW_CONTRACT_ID'], 'debe ser aviso');
+  });
+
+  it('apps/api/.env.example no declara ESCROW_CONTRACT_ID: ningún código la lee', () => {
+    const example = parseEnv(readFileSync(new URL('../../apps/api/.env.example', import.meta.url), 'utf8'));
+    assert.equal(example.has('ESCROW_CONTRACT_ID'), false, 'el escrowId llega en cada petición');
   });
 
   it('rechaza el secreto de ADMIN en apps/api (§3)', () => {
@@ -56,6 +73,17 @@ describe('checkEnvFile', () => {
 
   it('marca un archivo que falta', () => {
     assert.deepEqual(codes(state('scripts/.env', { A: '' }, {}, { exists: false })), ['error:ENV_FILE_MISSING:'], 'falta el archivo');
+  });
+});
+
+describe('referencias de los .env.example', () => {
+  it('toda ruta de docs/ citada en un ejemplo existe', () => {
+    for (const folder of ['apps/api', 'apps/antifraud', 'apps/web', 'scripts', 'packages/db']) {
+      const text = readFileSync(new URL(`../../${folder}/.env.example`, import.meta.url), 'utf8');
+      for (const [path] of text.matchAll(/docs\/[\w./-]+\.md/g)) {
+        assert.ok(existsSync(new URL(`../../${path}`, import.meta.url)), `${folder}/.env.example cita ${path}, que no existe`);
+      }
+    }
   });
 });
 

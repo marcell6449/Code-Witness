@@ -1,7 +1,9 @@
 // Decisión de scripts/resolve-reservation.ts (CLAUDE.md §7 G5): ante resultado incierto se consulta por hash.
 // Solo se libera con prueba de fallo o de vencimiento sin inclusión; un NOT_FOUND del RPC no prueba nada
 // por sí solo (puede estar fuera de su retención): se confirma en Horizon y, si no se puede, el bloqueo sigue.
-export type Lookup = 'SUCCESS' | 'FAILED' | 'NOT_FOUND' | 'ERROR';
+import { rpc } from '@stellar/stellar-sdk';
+
+export type Lookup ='SUCCESS' | 'FAILED' | 'NOT_FOUND' | 'ERROR';
 export type Decision = { action: 'consume' | 'release' | 'keep'; reason: string };
 
 export interface Evidence { rpc: Lookup; horizon: Lookup; nowSeconds: number; maxTime: number | null }
@@ -24,6 +26,24 @@ export function maxTimeOf(envelope: { timeBounds?: { maxTime: string } | undefin
   const bounds = envelope.innerTransaction?.timeBounds ?? envelope.timeBounds;
   const value = bounds === undefined ? 0 : Number(bounds.maxTime);
   return Number.isSafeInteger(value) && value > 0 ? value : null;
+}
+
+/** Stellar RPC por hash; NOT_FOUND no prueba nada por sí solo (retención) y un fallo de consulta es ERROR. */
+export async function rpcLookup(rpcUrl: string, txHash: string): Promise<Lookup> {
+  try {
+    const found = await new rpc.Server(rpcUrl).getTransaction(txHash);
+    if (found.status === rpc.Api.GetTransactionStatus.SUCCESS) return 'SUCCESS';
+    if (found.status === rpc.Api.GetTransactionStatus.FAILED) return 'FAILED';
+    return 'NOT_FOUND';
+  } catch {
+    return 'ERROR';
+  }
+}
+
+export function requiredEnv(name: string): string {
+  const value = process.env[name];
+  if (!value) throw new Error(`falta la variable ${name} en scripts/.env`);
+  return value;
 }
 
 /** Horizon: 404 → NOT_FOUND; successful true/false; cualquier otra cosa → ERROR. */

@@ -4,7 +4,9 @@
 export const PROCESS_ENVS = ['apps/api/.env', 'apps/antifraud/.env', 'scripts/.env', 'packages/db/.env', 'apps/web/.env.local'] as const;
 export type ProcessEnv = (typeof PROCESS_ENVS)[number];
 
-export type CheckCode = 'ENV_NOT_IGNORED' | 'ENV_FILE_MISSING' | 'ENV_EMPTY' | 'ENV_PLACEHOLDER' | 'ENV_PENDING' | 'ENV_FORBIDDEN' | 'ENV_ROOT_FILE';
+export type CheckCode =
+  | 'ENV_NOT_IGNORED' | 'ENV_FILE_MISSING' | 'ENV_EMPTY' | 'ENV_PLACEHOLDER' | 'ENV_PENDING' | 'ENV_FORBIDDEN' | 'ENV_ROOT_FILE'
+  | 'SCALE_INVALID' | 'SCALE_MISMATCH' | 'SCALE_POLICY_MISMATCH' | 'SKILL_HASH_MISMATCH' | 'SKILL_UNREADABLE';
 export interface Finding { level: 'error' | 'warn'; code: CheckCode; file: string; variable?: string; message: string }
 
 export interface EnvFileState {
@@ -14,7 +16,7 @@ export interface EnvFileState {
 
 /** Se completan en bloques posteriores (deploy del escrow, Cavos, agente): vacías solo avisan. */
 const FILLED_LATER = new Set([
-  'ESCROW_CONTRACT_ID', 'NEXT_PUBLIC_ESCROW_CONTRACT_ID', 'USDC_SAC_ID', 'NEXT_PUBLIC_USDC_SAC_ID',
+  'NEXT_PUBLIC_ESCROW_CONTRACT_ID', 'USDC_SAC_ID', 'NEXT_PUBLIC_USDC_SAC_ID',
   'TREASURY_CAVOS_PUBKEY', 'NEXT_PUBLIC_CAVOS_APP_ID', 'LLM_API_KEY', 'LLM_MODEL',
 ]);
 /** Vacías son una elección válida. */
@@ -22,6 +24,8 @@ const OPTIONAL = new Map([['LLM_BASE_URL', 'vacía; opcional (sin ella el agente
 /** apps/api no arranca sin las variables del modelo: allí vacías son error. */
 const REQUIRED_IN_API = new Set(['LLM_API_KEY', 'LLM_MODEL']);
 const isPending = (file: ProcessEnv, name: string): boolean => FILLED_LATER.has(name) && !(file === 'apps/api/.env' && REQUIRED_IN_API.has(name));
+/** Opcionales que pueden faltar o ir vacías sin aviso. */
+const SILENT_OPTIONAL = new Set(['RISK_LIST']);
 /** La llave del agente vive solo en apps/api (§5); su uso temporal en scripts terminó el 2 dic. */
 const SCRIPTS_FORBIDDEN = /^AGENT_SECRET_KEY$/;
 const SERVER_FORBIDDEN = /^(ADMIN|SUPPLIER|AUDITOR)_SECRET_KEY$/;
@@ -56,7 +60,7 @@ function emptyFinding(file: ProcessEnv, name: string): Finding {
 
 function emptyFindings(state: EnvFileState): Finding[] {
   return [...state.example.keys()]
-    .filter((name) => !state.actual.get(name))
+    .filter((name) => !state.actual.get(name) && !SILENT_OPTIONAL.has(name))
     .map((name) => emptyFinding(state.file, name));
 }
 

@@ -27,15 +27,33 @@ CLAUDE.md §7 fija `reason = <alertId>|<merkleRoot>` pero no define `alertId`. I
 - `alertId` = `id` del **último** registro de `audit_logs` del hito con `action = 'release'` y `result = 'blocked'` (el último bloqueo de la compuerta). Si el hito nunca se bloqueó, la disputa se rechaza con `NO_ALERT` (409): no hay alerta que respalde la disputa.
 - `merkleRoot` = raíz del lote **confirmado** más reciente que contiene una memoria o un recibo de ese hito, leída después de `anchorNow()`. Si el anclaje falla → `ANCHOR_FAILED`; si ninguna fila del hito está anclada → `NOT_ANCHORED`. En ambos casos no se disputa.
 - Firma `AGENT` (approver; los resolvers no pueden abrir disputas, §5). El XDR de TW se valida con `checkDisputeXdr` (forma del XDR real del ensayo) antes de firmar.
-- Una disputa previa del hito en `escrow_actions` con estado `submitting`, `uncertain` o `success` bloquea otra (`DISPUTE_PENDING`): una persona revisa el hash en la red. Si el resultado fue incierto y la tx no se incluyó, hay que marcar la acción como `failed` en la BD (no hay script aún).
+- Una disputa previa del hito en `escrow_actions` con estado `submitting`, `uncertain` o `success` bloquea otra (`DISPUTE_PENDING`): una persona revisa el hash en la red. Una disputa enviada o incierta se cierra con `scripts/resolve-uncertain-dispute.ts --escrow C... --milestone N --alert <alertId> [--apply]` (**revisión humana: auditoría**): consulta la tx guardada en RPC y Horizon y la marca `success` (incluida) o `failed` (falló, o venció su `maxTime` sin incluirse), con registro en `audit_logs`; ante duda no cambia nada.
 
-Preguntas para los humanos: ¿se acepta disputar un hito sin bloqueo previo (p. ej. con `alertId` vacío)? ¿Se quiere un script para cerrar una disputa incierta, como `resolve-reservation.ts`?
+Suposición del script, **pendiente para los humanos**: no define `alertId`; lo recibe como parámetro y solo exige que coincida con el de la `reason` ya firmada (`<alertId>|<merkleRoot>`). Si el equipo cambia la definición, el script sigue valiendo.
+
+Pregunta para los humanos: ¿se acepta disputar un hito sin bloqueo previo (p. ej. con `alertId` vacío)?
 
 ## D3. Factura del proveedor (3 dic)
 
 `scripts/supplier.ts` guarda `invoiceRaw` en `scripts/out/invoice-<escrowId>-m<N>.json` (ignorado por git) y lo imprime. No hay tabla de facturas: `POST /api/agent/run` la recibe en el cuerpo (`invoiceRaw`) y antifraude recalcula su hash contra el nonce.
 
-(D4 y D5 están en la rama `c/correcciones-d`, aún sin integrar aquí.)
+## D4. Suites PostgreSQL sin `TEST_DATABASE_URL` (3 dic) — **pendiente para los humanos**
+
+Hoy `packages/db` carga su `.env` en el script `test` y, si falta la variable, omite las suites PG imprimiendo `PG_TESTS_SKIPPED` por cada una (`node --test` las cuenta como `skipped 0`).
+
+Propuesta **no aplicada**: que sin la variable las suites **fallen**, salvo `SKIP_PG_TESTS=1`. A favor: una corrida en verde garantiza que PG se probó. En contra: quien no tenga PostgreSQL necesita la variable de escape para `pnpm test`.
+
+Precarga: `test/load-env.ts` en lugar de `--env-file-if-exists`, porque esa opción se añadió en Node 22.9 y el proyecto declara `>=22`; la precedencia es la misma (gana el entorno).
+
+## D5. Reserva huérfana en G5 (3 dic) — implementado; **revisión humana: pagos**
+
+Si el proceso cae, o `recordAction` falla, después de reservar, la reserva queda sin fila en `escrow_actions` y sin hash. La compuerta no cambia (el hito queda bloqueado). `scripts/resolve-reservation.ts` ahora la reconoce (`scripts/lib/orphan-reservation.ts`):
+
+- **Consume** si el hito ya figura liberado en el escrow.
+- **Libera** solo si: el escrow se leyó y el hito no está liberado; el ledger de RPC y el de Horizon pasaron la reserva en más de 900 s (maxTime del XDR de TW ≈ 300 s, E8); y Horizon, agotado desde la reserva, no tiene ninguna tx exitosa con origen `AGENT` que no esté registrada en `escrow_actions` (los pagos del propio hito no cuentan como explicación).
+- En cualquier otro caso **mantiene el bloqueo**. Sin `--apply` solo informa. Al aplicar, bloquea la fila del nonce y no toca nada si la reserva cambió.
+
+**Pendiente para los humanos:** ¿se acepta este criterio? Alternativa no aplicada: que la compuerta libere sola cuando falla `recordAction` (nada se envió), lo que cambia G5.
 
 ## D6. Proveedor y modelo del LLM (3 dic) — **pendiente para los humanos**
 

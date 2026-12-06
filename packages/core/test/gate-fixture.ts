@@ -89,6 +89,7 @@ export interface World {
   reserved: Set<string>; consumed: Set<string>; submitStatus: SubmitStatus | Error | 'hang'; evidence: string; anchorCalls: number;
   memo: string | null; history: { complete: boolean; extraRoot?: string };
   load: 'ok' | Error | 'hang';
+  recordError?: Error;
 }
 
 export async function world(milestoneIndex = 0): Promise<World> {
@@ -116,7 +117,11 @@ function payment(w: World): GateDeps['payment'] {
     consume: async (ids, ref) => { keysOf(ids, ref).forEach((key) => w.consumed.add(key)); w.log.push('consume'); },
     readEvidence: async () => w.evidence,
     buildSigned: async () => ({ signedXdr: 'signed', txHash: 'releasetx' }),
-    recordAction: async (_ref, txHash) => { w.log.push(`record ${txHash}`); return 1; },
+    recordAction: async (_ref, txHash) => {
+      if (w.recordError !== undefined) throw w.recordError;
+      w.log.push(`record ${txHash}`);
+      return 1;
+    },
     updateAction: async (_id, status) => { w.log.push(`action ${status}`); },
     submit: async () => {
       w.log.push('submit');

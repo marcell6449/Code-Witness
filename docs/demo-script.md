@@ -6,7 +6,8 @@ Tiempos acumulados aproximados. Escala `final` (3/3/4 USDC); para ensayar, `DEMO
 
 ## Antes de grabar (fuera de cámara)
 - `pnpm dev` (api :4001 con `DEMO_MODE=true`, antifraud :4002, web :3000). `pnpm check:env` limpio.
-- `pnpm deploy:escrow` (firma ADMIN) → anotar `contractId` en `NEXT_PUBLIC_ESCROW_CONTRACT_ID` y `ESCROW_CONTRACT_ID`.
+- `pnpm deploy:escrow` (firma ADMIN) → anotar `contractId` en `NEXT_PUBLIC_ESCROW_CONTRACT_ID` (`apps/web/.env.local`).
+- La escala va en tres sitios a la vez: `DEMO_SCALE` y `NEXT_PUBLIC_DEMO_SCALE` en `final`, `SKILL_FILE_PATH` de `apps/api` en `codewitness-escrow` y `NEXT_PUBLIC_SKILL_POLICY_HASH` con el hash de ese archivo; después, volver a firmar la política. `pnpm check:env` falla si no coinciden.
 - Si falta USDC: `tsx scripts/recycle-usdc.ts --to <cuenta Cavos>` (informe) y luego con `--apply`.
 - Hitos 1 y 2 con evidencia antes de la escena 3 si se quiere ahorrar tiempo (ver escena 3).
 - Pestañas abiertas en `stellar.expert` (testnet) para el contrato y la cuenta Cavos.
