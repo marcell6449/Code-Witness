@@ -1,0 +1,16 @@
+{
+  "name": "@code-witness/mcp",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@code-witness/core": "workspace:*"
+  },
+  "scripts": {
+    "start": "tsx src/index.ts",
+    "test": "node --import tsx --test \"test/*.test.ts\""
+  }
+}
