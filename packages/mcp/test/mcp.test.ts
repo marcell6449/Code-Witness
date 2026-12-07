@@ -1,8 +1,15 @@
 import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
+import { dirname, resolve } from 'node:path';
 import { describe, it } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
 import { leafHash, proofOf, rootOf } from '@code-witness/core';
 import { createHttpClient, handleJsonRpc, MCP_TOOLS, type ServerDeps } from '../src/index.ts';
+
+const execFileAsync = promisify(execFile);
+const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 
 const ESCROW = 'CD3WJXEUA67OFNHOTBZIO77QEGLLTUZRYI23R4Y4IBHE2T4JDLZBNVLK';
 const ANCHOR_PUB = 'G' + 'A'.repeat(55);
@@ -185,5 +192,59 @@ describe('@code-witness/mcp: herramientas y verificación Merkle', () => {
     const out = (res?.result as { structuredContent: { verified: boolean; checks: Record<string, boolean> } }).structuredContent;
     assert.equal(out.verified, false);
     assert.equal(out.checks['anchorMatches'], false);
+  });
+
+  it('negocia protocolVersion, ignora notificaciones sin id y extrae ApiError / fallos de red', async () => {
+    const deps = makeDeps();
+    const init = await handleJsonRpc({ jsonrpc: '2.0', id: 10, method: 'initialize', params: { protocolVersion: '2025-06-18' } }, deps);
+    assert.equal((init?.result as { protocolVersion: string }).protocolVersion, '2025-06-18');
+    assert.equal(await handleJsonRpc({ jsonrpc: '2.0', method: 'notifications/cancelled', params: { requestId: 1 } }, deps), null);
+    assert.equal(await handleJsonRpc({ jsonrpc: '2.0', method: 'ping' }, deps), null);
+
+    const apiErrDeps: ServerDeps = {
+      config: { apiUrl: 'http://127.0.0.1:4001', horizonUrl: 'https://horizon-testnet.stellar.org' },
+      http: createHttpClient(async () => jsonResponse({ error: { code: 'RUN_IN_PROGRESS', message: 'ya hay una corrida activa' } }, 409)),
+    };
+    const errRes = await handleJsonRpc({
+      jsonrpc: '2.0', id: 11, method: 'tools/call',
+      params: { name: 'run_protected_payment', arguments: { escrowId: ESCROW, milestoneIndex: 1, invoiceRaw: '{}' } },
+    }, apiErrDeps);
+    const errText = (errRes?.result as { isError: boolean; content: { text: string }[] }).content[0]?.text ?? '';
+    assert.equal((errRes?.result as { isError: boolean }).isError, true);
+    assert.match(errText, /RUN_IN_PROGRESS: ya hay una corrida activa/);
+
+    const netErrDeps: ServerDeps = {
+      config: { apiUrl: 'http://127.0.0.1:4001', horizonUrl: 'https://horizon-testnet.stellar.org' },
+      http: createHttpClient(async () => { throw new Error('ECONNREFUSED'); }),
+    };
+    const netRes = await handleJsonRpc({
+      jsonrpc: '2.0', id: 12, method: 'tools/call',
+      params: { name: 'inspect_escrow_witness', arguments: { escrowId: ESCROW } },
+    }, netErrDeps);
+    assert.equal((netRes?.result as { isError: boolean }).isError, true);
+    assert.match((netRes?.result as { content: { text: string }[] }).content[0]?.text ?? '', /ECONNREFUSED/);
+  });
+
+  it('arranca como subproceso stdio desde /tmp con stdout 100 % JSON-RPC limpio', async () => {
+    const input = [
+      JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-03-26' } }),
+      JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }),
+      JSON.stringify({ jsonrpc: '2.0', method: 'notifications/cancelled' }),
+      'not-json',
+      JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'ping' }),
+      JSON.stringify({ jsonrpc: '2.0', id: 3, method: 'tools/list' }),
+    ].join('\n') + '\n';
+
+    const child = execFileAsync('pnpm', ['--silent', '--dir', REPO_ROOT, '--filter', '@code-witness/mcp', 'start'], { cwd: '/tmp', timeout: 15_000 });
+    child.child.stdin?.end(input);
+    const { stdout } = await child;
+    const lines = stdout.trim().split('\n').map((line) => JSON.parse(line) as { id: unknown; result?: unknown; error?: { code: number } });
+    assert.equal(lines.length, 4);
+    assert.equal(lines[0]?.id, 1);
+    assert.equal((lines[0]?.result as { protocolVersion: string }).protocolVersion, '2025-03-26');
+    assert.equal(lines[1]?.error?.code, -32700);
+    assert.equal(lines[2]?.id, 2);
+    assert.equal(lines[3]?.id, 3);
+    assert.equal((lines[3]?.result as { tools: unknown[] }).tools.length, 5);
   });
 });

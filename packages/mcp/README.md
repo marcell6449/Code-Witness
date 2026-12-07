@@ -1,6 +1,6 @@
 # `@code-witness/mcp` (Extra opcional)
 
-Servidor ligero **Model Context Protocol (MCP)** sobre `stdio` (JSON-RPC 2.0, cero dependencias externas) para conectar agentes externos (Claude Desktop, Cursor, OpenCode, LangGraph, Antigravity) a la compuerta verificable de `apps/api` sin entregarles jamás llaves privadas ni acceso directo a fondos.
+Servidor ligero **Model Context Protocol (MCP)** sobre `stdio` (JSON-RPC 2.0, cero dependencias externas, negociación `2024-11-05` / `2025-03-26` / `2025-06-18`) para conectar agentes externos (Claude Desktop, Cursor, OpenCode, LangGraph, Antigravity) a la compuerta verificable de `apps/api` sin entregarles jamás llaves privadas ni acceso directo a fondos.
 
 ## Herramientas expuestas
 
@@ -14,14 +14,14 @@ Servidor ligero **Model Context Protocol (MCP)** sobre `stdio` (JSON-RPC 2.0, ce
 
 ## Configuración en clientes MCP
 
-Con `apps/api` (`:4001`) y `apps/antifraud` (`:4002`) corriendo en local:
+Con `apps/api` (`:4001`) y `apps/antifraud` (`:4002`) corriendo en local, usa `--silent` y `--dir` con la ruta absoluta del repo para que `stdout` permanezca 100 % limpio de banners desde cualquier directorio de trabajo:
 
 ```json
 {
   "mcpServers": {
     "code-witness": {
       "command": "pnpm",
-      "args": ["--filter", "@code-witness/mcp", "start"],
+      "args": ["--silent", "--dir", "/ruta/absoluta/a/Code-Witness", "--filter", "@code-witness/mcp", "start"],
       "env": {
         "CODE_WITNESS_API_URL": "http://127.0.0.1:4001",
         "STELLAR_HORIZON_URL": "https://horizon-testnet.stellar.org"
