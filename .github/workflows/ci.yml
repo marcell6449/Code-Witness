@@ -1,0 +1,82 @@
+# CI: instalación con lockfile congelado, typecheck, lint y todas las pruebas, incluidas las suites PostgreSQL.
+# Sin secretos: la red de Stellar no se usa aquí; las pruebas contra testnet se hacen a mano (CLAUDE.md §14).
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verificar:
+    name: verificar (Node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        # 22: mínimo declarado en engines. 26: la versión con la que trabaja el equipo.
+        node: [22, 26]
+
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      # BD desechable del runner. El nombre debe terminar en _test (guarda de packages/db/test/pg-cleanup.ts).
+      MIGRATE_DATABASE_URL: postgres://postgres:postgres@localhost:5432/code_witness_ci_test
+      # Rol de la aplicación que crea 001_init.sql (clave de desarrollo, ya pública en la migración).
+      TEST_DATABASE_URL: postgres://code_witness_app:code_witness_app_dev@localhost:5432/code_witness_ci_test
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: pnpm
+
+      - name: Instalar (lockfile congelado)
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Migrar la BD de pruebas
+        run: pnpm db:migrate
+
+      - name: Pruebas
+        run: |
+          set -o pipefail
+          pnpm test 2>&1 | tee test.log
+
+      - name: Exigir que las suites PostgreSQL corrieron
+        run: |
+          if grep -q PG_TESTS_SKIPPED test.log; then
+            echo "::error::Hubo suites PostgreSQL omitidas (PG_TESTS_SKIPPED)"
+            exit 1
+          fi
