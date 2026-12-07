@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/banner-code-witness.png" alt="Code Witness — Verifiable Payment Gate on Stellar Testnet" width="100%" />
+  <img src="docs/assets/logo-code-witness.png" alt="Code Witness — Verifiable Payment Gate on Stellar Testnet" width="560" />
 </p>
 
 <p align="center">
@@ -23,7 +23,7 @@
 
 ## ¿Qué es Code Witness?
 
-**Code Witness** es un sistema de pagos verificables para agentes de IA sobre Stellar (Testnet) que impide liberar fondos sin pruebas criptográficas, incluso si el modelo sufre *prompt injection*. Resuelve el problema central de los pagos autónomos: cuando una empresa conecta un modelo de lenguaje (LLM) para revisar facturas y pagar proveedores, **un solo ataque de prompt injection** en una factura, un archivo de instrucciones manipulado o una respuesta hostil del upstream puede vaciar la caja.
+**Code Witness** es un sistema de pagos verificables para agentes de IA sobre Stellar (Testnet) que reemplaza la confianza en un modelo probabilístico por **6 compuertas criptográficas deterministas (`G0–G5`)**. Los modelos de frontera actuales son cada vez más capaces, pero ninguna tesorería real puede mover dinero por probabilidad: un agente puede alucinar, obedecer una política `SKILL.md` alterada en disco, firmar una transacción manipulada de un servicio externo, disparar una doble liberación bajo concurrencia o dejar a la empresa sin evidencia auditable ante una disputa. Con Code Witness, el agente razona, pero **ningún fondo sale del escrow sin superar las 6 compuertas** —política firmada, recibos criptográficos, estado on-chain, aprobación humana 2/2 en alto valor y rastro Merkle verificable en Stellar.
 
 Code Witness separa radicalmente **quién razona** de **quién puede mover dinero**:
 
