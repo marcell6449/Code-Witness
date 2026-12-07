@@ -23,7 +23,7 @@
 
 ## ¿Qué es Code Witness?
 
-**Code Witness** es una infraestructura de **tesorería B2B verificable para agentes de IA sobre Stellar (Testnet)**. Resuelve el problema central de los pagos autónomos: cuando una empresa conecta un modelo de lenguaje (LLM) para revisar facturas y pagar proveedores, **un solo ataque de prompt injection** en una factura, un archivo de instrucciones manipulado o una respuesta hostil del upstream puede vaciar la caja.
+**Code Witness** es un sistema de pagos verificables para agentes de IA sobre Stellar (Testnet) que impide liberar fondos sin pruebas criptográficas, incluso si el modelo sufre *prompt injection*. Resuelve el problema central de los pagos autónomos: cuando una empresa conecta un modelo de lenguaje (LLM) para revisar facturas y pagar proveedores, **un solo ataque de prompt injection** en una factura, un archivo de instrucciones manipulado o una respuesta hostil del upstream puede vaciar la caja.
 
 Code Witness separa radicalmente **quién razona** de **quién puede mover dinero**:
 
