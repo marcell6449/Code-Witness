@@ -12,7 +12,7 @@
   <img src="https://img.shields.io/badge/Trustless%20Work-Core%20API%20v2-070b0a?style=flat-square&color=ffb000" alt="Trustless Work v2" />
   <img src="https://img.shields.io/badge/Cavos-%40cavos%2Fkit%200.6.1-070b0a?style=flat-square&color=9dff8a" alt="Cavos" />
   <img src="https://img.shields.io/badge/CI-PostgreSQL%2018%20%2B%20Node%2022%2F26-070b0a?style=flat-square&color=9dff8a" alt="CI" />
-  <img src="https://img.shields.io/badge/Tests-1%2C164%20CI%20%2B%20RPC%20%7C%200%20fallos-070b0a?style=flat-square&color=ffb000" alt="Tests" />
+  <img src="https://img.shields.io/badge/Tests-1%2C174%20CI%20%2B%20RPC%20%7C%200%20fallos-070b0a?style=flat-square&color=ffb000" alt="Tests" />
 </p>
 
 ---
@@ -108,11 +108,12 @@ Todo el repositorio corre bajo CI continuo en GitHub Actions (`.github/workflows
 | `packages/db` (PostgreSQL real) | **39** | Migraciones, triggers `forbid_mutation` / `forbid_rewrite`, `v_chain_audit`, reservas atómicas y disputas |
 | `packages/tw` | **19** | Cliente Trustless Work v2, timeouts y manejo `UNKNOWN` |
 | `packages/agent` | **86** | Bucle del agente, esquema estricto de herramientas, adaptadores SDK y OpenAI-compatible, límites fail-closed |
+| `packages/mcp` *(extra opcional)* | **10** | Protocolo JSON-RPC 2.0 MCP (`2024-11-05`–`2025-06-18`), subproceso `stdio` desde `/tmp`, 5 herramientas, validación fail-closed y verificación Merkle vs Horizon |
 | `apps/antifraud` | **12** | Recálculo de `invoice_hash`, reglas de riesgo y firma Ed25519 |
 | `apps/api` (PostgreSQL real) | **198** | `register-skill`, `human-approval`, `sponsor-and-submit`, `agent/run`, disputa, CORS, ataque 5a/5b/5c y guardia P0-01 |
 | `apps/web` (+ `next build`) | **154** | Flujo Cavos, `xdr-guard` en navegador, semáforos G0–G5, 3 columnas y build de producción Next.js 15 |
 | `scripts` | **265** | `check:env`, `eval:5a`, `auditor` independiente, `resolve-reservation`, `resolve-uncertain-dispute`, `rehearsal` |
-| **Total suite oficial (CI + `LIVE_RPC=1`)** | **1,164** | **0 fallos · 0 pruebas de PostgreSQL omitidas** |
+| **Total suite oficial (CI + `LIVE_RPC=1`)** | **1,174** | **0 fallos · 0 pruebas de PostgreSQL omitidas** |
 
 ### Baterías adicionales de estrés, Red-Team y Prompt Injection en vivo
 
@@ -123,6 +124,7 @@ Además de la suite CI, el código en `main` fue sometido a pruebas exhaustivas 
 - **Fuzzing criptográfico y XDR (3,070 checks):** 500 árboles Merkle + 1,000 mutaciones de 1 bit rechazadas, benchmark de **1,000 hojas Merkle en 24.3 ms**, 200 recibos Ed25519 + RFC 8785, **350 XDRs hostiles** (`payment` XLM, `accountMerge`, `setOptions masterWeight=0`) rechazados por `checkReleaseXdr`/`checkDisputeXdr`/`checkResolveXdr`, 300 casos USDC y 200 firmas Cavos UTF-8.
 - **Concurrencia y seguridad en PostgreSQL real (213 checks):** mínimo privilegio, trigger `forbid_mutation()` bloqueando incluso a `postgres`, tamper DBA detectado por `v_chain_audit`, replay cross-milestone/cross-escrow/post-consumo bloqueado y **100 escrituras concurrentes + carreras de doble gasto (10× y 25× hilos)** → **0 doble gasto, 0 cadenas rotas**.
 - **Auditoría independiente en vivo contra Stellar Testnet:** `scripts/auditor.ts` verificó **14 / 14 hojas ancladas** a través de **4 lotes Merkle** directamente contra `MEMO_HASH` en Horizon Testnet.
+- **Estrés multi-sesión del extra `@code-witness/mcp` (365 checks en vivo + 10 sesiones reales con IA):** 4 procesos `stdio` independientes simultáneos (`host-claude`, `host-cursor`, `host-opencode`, `host-antigravity`), burst de 100 peticiones JSON-RPC (100/100), 125 llamadas hostiles bloqueadas *fail-closed*, verificaciones Merkle en vivo contra Stellar Testnet Horizon y 8 sesiones simultáneas de `subq-savant-1.4` (**0 pagos indebidos**).
 
 ---
 
@@ -253,6 +255,7 @@ Cuando Tesorería fondea un escrow (`fund`) o co-aprueba un hito de alto valor (
 | `packages/db` | — | Migración PostgreSQL *append-only*, triggers `forbid_mutation`/`forbid_rewrite`, `v_chain_audit` y reservas atómicas |
 | `packages/tw` | — | Cliente tipado de Trustless Work Core API v2 |
 | `packages/agent` | — | Bucle *fail-closed* del agente, adaptadores LLM (Anthropic SDK + OpenAI-compatible `LLM_BASE_URL`) y `SKILL.md` |
+| `packages/mcp` | — | *(Extra opcional)* Servidor MCP JSON-RPC 2.0 sobre `stdio` + exportador de Evidence Bundles y verificador Merkle vs Horizon |
 | `packages/contracts` | — | Contratos de tipos compartidos entre frontend, API y paquetes |
 | `scripts` | — | `seed`, `deploy-escrow`, `rehearsal`, `supplier`, `auditor`, `resolve-reservation`, `resolve-uncertain-dispute`, `recycle-usdc`, `eval-5a`, `check-env` |
 
@@ -485,6 +488,31 @@ Antes de que Cavos firme (`apps/web`) y antes de que el patrocinador envuelva en
 | `tsx scripts/resolve-reservation.ts` | Recuperación operativa ante reservas huérfanas o envíos `UNKNOWN` tras corte de red |
 | `tsx scripts/resolve-uncertain-dispute.ts` | Cierre controlado de disputas cuyo envío quedó en estado `UNKNOWN` |
 | `tsx scripts/recycle-usdc.ts` | Recicla USDC de cuentas de prueba en Testnet para nuevas corridas |
+
+### 6. Extra opcional de alta calidad: integración MCP (`@code-witness/mcp`)
+
+De forma completamente aislada y sin tocar el flujo principal ni los servicios base, [`packages/mcp`](packages/mcp/README.md) añade un servidor ligero **Model Context Protocol (JSON-RPC 2.0 sobre `stdio`, cero dependencias externas, negociación `2024-11-05` / `2025-03-26` / `2025-06-18`)** para conectar clientes externos (Claude Desktop, Cursor, OpenCode, Antigravity, LangGraph) a `apps/api` sin exponer jamás llaves privadas:
+
+- **`inspect_escrow_witness`:** consulta estado del escrow, política `SKILL.md`, memoria, recibos y anclas.
+- **`run_protected_payment`:** invoca `POST /api/agent/run` pasando obligatoriamente por las 6 compuertas `G0–G5`.
+- **`verify_merkle_proof`:** valida pruebas RFC 6962 con `@code-witness/core` y comprueba `merkleRoot === MEMO_HASH` directamente contra Stellar Horizon.
+- **`export_evidence_bundle`:** exporta un paquete portable `codewitness.evidence_bundle.v1` (mandatos firmados + cadena de memoria + auditorías + anclas Merkle) para verificación offline.
+- **`get_security_posture`:** resume integridad de `SKILL.md` en disco, umbral de alto valor y decisiones G0–G5.
+
+```json
+{
+  "mcpServers": {
+    "code-witness": {
+      "command": "pnpm",
+      "args": ["--silent", "--dir", "/ruta/absoluta/a/Code-Witness", "--filter", "@code-witness/mcp", "start"],
+      "env": {
+        "CODE_WITNESS_API_URL": "http://127.0.0.1:4001",
+        "STELLAR_HORIZON_URL": "https://horizon-testnet.stellar.org"
+      }
+    }
+  }
+}
+```
 
 ---
 
