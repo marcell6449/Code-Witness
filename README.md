@@ -4,15 +4,15 @@
 
 <p align="center">
   <strong>Pura Vida Hackathon 2026 (Oppia Labs × Stellar × AsoBlockchain × BAF)</strong><br/>
-  Compuerta criptográfica de pagos, políticas <code>SKILL.md</code> firmadas y memoria anclada en Stellar para agentes de IA.
+  La IA razona, la criptografía autoriza: pagos verificables para agentes autónomos sobre Stellar protegidos por 6 compuertas (<code>G0–G5</code>), reglas firmadas y auditoría inmutable en la cadena.
 </p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/Stellar-Testnet%20%2B%20Soroban-070b0a?style=flat-square&logo=stellar&logoColor=9dff8a" alt="Stellar Testnet" />
-  <img src="https://img.shields.io/badge/Trustless%20Work-Core%20API%20v2-070b0a?style=flat-square&color=ffb000" alt="Trustless Work v2" />
-  <img src="https://img.shields.io/badge/Cavos-%40cavos%2Fkit%200.6.1-070b0a?style=flat-square&color=9dff8a" alt="Cavos" />
-  <img src="https://img.shields.io/badge/CI-PostgreSQL%2018%20%2B%20Node%2022%2F26-070b0a?style=flat-square&color=9dff8a" alt="CI" />
-  <img src="https://img.shields.io/badge/Tests-1%2C174%20CI%20%2B%20RPC%20%7C%200%20fallos-070b0a?style=flat-square&color=ffb000" alt="Tests" />
+  <img src="https://img.shields.io/badge/Trustless%20Work-Core%20API%20v2-ffb000?style=flat-square&labelColor=070b0a" alt="Trustless Work v2" />
+  <img src="https://img.shields.io/badge/Cavos-%40cavos%2Fkit%200.6.1-9dff8a?style=flat-square&labelColor=070b0a" alt="Cavos" />
+  <img src="https://img.shields.io/badge/CI-PostgreSQL%2018%20%2B%20Node%2022%2F26-9dff8a?style=flat-square&labelColor=070b0a" alt="CI" />
+  <img src="https://img.shields.io/static/v1?label=Tests&message=1%2C174%20passing&color=ffb000&labelColor=070b0a&style=flat-square" alt="Tests 1,174 passing" />
 </p>
 
 ---
@@ -517,10 +517,10 @@ De forma completamente aislada y sin tocar el flujo principal ni los servicios b
 
 ## Equipo
 
-Construido para la **Pura Vida Hackathon 2026** por **Marcell** y **Santiago Fuentes**:
+Construido para la **Pura Vida Hackathon 2026** por **Marcell** y **Santino Fuentes**:
 
 - **Marcell ([`@marcell6449`](https://github.com/marcell6449))** — Arquitectura criptográfica, compuerta e integridad: `packages/core` (RFC 8785, Merkle RFC 6962, `ActionGate G0–G5`, `xdr-guard`), `packages/db` (esquema *append-only*, triggers y `v_chain_audit`), `apps/antifraud`, `apps/api/src/{witness,gate,dispute}`, `scripts/auditor.ts`, `eval:5a`, CI y verificación.
-- **Santiago Fuentes** — Integración Stellar, Trustless Work, Cavos, agente y frontend: `packages/tw`, `packages/agent`, `apps/web`, `apps/api/src/{tw,sponsor,agent}`, scripts de ensayo/despliegue en Testnet, pruebas E2E en vivo y documentación.
+- **Santino Fuentes** — Integración Stellar, Trustless Work, Cavos, agente, MCP y frontend: `packages/tw`, `packages/agent`, `packages/mcp`, `apps/web`, `apps/api/src/{tw,sponsor,agent}`, scripts de ensayo/despliegue en Testnet, pruebas E2E en vivo y documentación.
 
 ---
 
