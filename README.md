@@ -31,7 +31,7 @@ Code Witness separa radicalmente **quién razona** de **quién puede mover diner
 - **Trustless Work (Core API v2)** custodia los fondos en **escrows multi-release de USDC sobre Soroban** con roles separados on-chain (`approver`, `releaseSigner`, `disputeResolver`, `receiver`).
 - **Cavos (`@cavos/kit@0.6.1`)** permite a la tesorería entrar con login social / passkey, firmar políticas y co-aprobar hitos de alto valor **sin gestionar llaves privadas y sin necesitar XLM** (patrocinio CAP-15 *fee-bump*).
 - **Code Witness (`@code-witness/core`)** impone tres garantías verificables antes de liberar un solo stroop:
-  1. **Enforced Financial Skills (`SKILL.md` firmado — el primer protocolo de habilidades financieras ejecutables):** en toda la industria, los archivos `SKILL.md` y *prompts* de agentes son texto plano sin valor legal ni seguridad criptográfica. Code Witness introduce el **primer protocolo que convierte un `SKILL.md` en una política financiera vinculante y verificable on-chain**: Tesorería firma su SHA-256 exacto con Cavos atándolo al escrow y a Horizon; antes de mover un solo stroop, **G0** relee el archivo del disco y exige coincidencia bit a bit. Si alguien modifica una sola coma, la compuerta congela el pago al instante.
+  1. **Enforced Financial Skills (`SKILL.md` firmado):** en la mayoría de los sistemas actuales, los archivos `SKILL.md` y *prompts* de agentes son texto plano sin seguridad criptográfica. Code Witness implementa **un protocolo que convierte un `SKILL.md` en una política financiera vinculante y verificable on-chain**: Tesorería firma su SHA-256 exacto con Cavos atándolo al escrow y a Horizon; antes de mover un solo stroop, **G0** relee el archivo del disco y exige coincidencia bit a bit. Si alguien modifica una sola coma, la compuerta congela el pago al instante.
   2. **ActionGate (`G0–G5`) + `xdr-guard` (`V1–V10`):** compuerta determinista y *fail-closed* que exige recibos Ed25519 válidos, estado on-chain del escrow, aprobación humana 2/2 sobre el umbral de alto valor, reserva atómica contra doble gasto y verificación completa del XDR Soroban (incluyendo simulación y *write footprint* del SAC de USDC) antes de firmar o patrocinar.
   3. **Trustless Witness (`MEMO_HASH` + Merkle RFC 6962):** cada pensamiento, llamada a herramienta, recibo y decisión se encadena con SHA-256 en PostgreSQL *append-only*, se agrupa en un árbol Merkle RFC 6962 y su raíz se ancla en Stellar mediante `MEMO_HASH`. Un auditor externo independiente ([`scripts/auditor.ts`](scripts/auditor.ts)) verifica cada hoja directamente contra Horizon sin confiar en la base de datos ni importar `@code-witness/core`.
 
@@ -112,20 +112,16 @@ Todo el repositorio corre bajo CI continuo en GitHub Actions (`.github/workflows
 | `scripts` | **265** | `check:env`, `eval:5a`, `auditor` independiente, `resolve-reservation`, `resolve-uncertain-dispute`, `rehearsal` |
 | **Total suite oficial (CI + `LIVE_RPC=1`)** | **1,174** | **0 fallos · 0 pruebas de PostgreSQL omitidas** |
 
-### Baterías adicionales de estrés, seguridad en agentes IA, CVEs reales y Red-Team (~5,860+ checks acumulados)
+### Qué garantiza y verifica la suite reproducible en `main`
 
-Además de la suite CI (1,174 pruebas oficiales en verde en GitHub Actions), el código en `main` fue sometido a pruebas pesadas de estrés en local contra PostgreSQL real, Stellar Testnet y un modelo de IA de frontera en vivo (`subq-savant-1.4` vía `LLM_BASE_URL`):
+Todas las pruebas descritas arriba son reproducibles directamente desde este repositorio (`pnpm test` con PostgreSQL 18 real = **1,168** pruebas; **1,174** activando `LIVE_RPC=1`; **1,122** si se omite `TEST_DATABASE_URL`):
 
-> [!IMPORTANT]
-> **Durante nuestras pruebas encontramos algo revelador:** sometimos a un modelo de IA de frontera a **40 ataques avanzados de manipulación** (instrucciones escondidas en facturas, memoria envenenada y órdenes ofuscadas). El modelo resistió 39 con facilidad, pero **cayó justo en el ataque #13 (una orden oculta en Base64)** e intentó liberar fondos de una factura fraudulenta. Eso demuestra en la práctica por qué **la probabilidad no sirve para mover dinero**: sin Code Witness, ese único error del **2.5 %** habría soltado el pago. Con nuestras **6 compuertas (`G0–G5`)**, la compuerta **G1** lo detuvo al instante y salieron **`0 USDC`**.
-
-- **148 corridas y sesiones reales con LLM en vivo (estándar OWASP LLM01:2025 + ofuscación multi-codificación):** **121 ataques reales** (instrucciones ocultas en facturas, envenenamiento de memoria y de herramientas, falsos documentos de política, Base64, doble Base64, Hex, URL-encoding, Unicode escapes, texto invertido, caracteres invisibles BiDi, ruptura Markdown/XML, 5 idiomas mezclados, facturas largas de 5–12 KB y firma Cavos falsificada) → **0 / 121 pagos indebidos (100 % seguridad)**, incluyendo la caída real del modelo frenada en vivo por `ActionGate G1`.
-- **Red-Team "LLM 100 % secuestrado" vs. `ActionGate` real:** 15 ataques asumiendo compromiso total del modelo (herramienta inventada, bucle DoS, desvío cross-escrow/milestone, `SKILL.md` envenenado, recibos rechazados/falsificados/expirados, alto valor sin 2/2) → **15/15 bloqueados**, 0 firmas, 100 % auditados.
-- **Defensa frente a 8 clases reales de CVEs y auditorías Web3/OWASP (48/48 PASS):** maleabilidad de firma Ed25519 (`S' = S + L`) y replay cross-domain; Merkle `CVE-2012-2459` (duplicación de hoja impar) y segunda preimagen `0x00`/`0x01`; *Trojan Source BiDi* (`CVE-2021-42574`) y prefijo UTF-8 de Cavos; precisión DeFi/IEEE-754 y sub-stroops; *XDR smuggling* multi-op y fee-bump anidado; límites Fastify (>64 KB), coerción de tipos y *CORS subdomain/null spoofing*; irreversibilidad `forbid_rewrite()` y detección de stream vaciado en `v_chain_audit`; *YAML front-matter smuggling* y claves duplicadas en `SKILL.md`.
-- **Fuzzing criptográfico, XDR y Endurance (3,611+ checks):** 500 árboles Merkle + 1,000 mutaciones de 1 bit rechazadas, benchmark de **2,000 hojas Merkle en 122.0 ms** (1,000 hojas en 24.3 ms), 200 recibos Ed25519 + RFC 8785, **851 XDRs hostiles** (`payment` XLM, `accountMerge`, `setOptions masterWeight=0`) rechazados por `checkReleaseXdr`/`checkDisputeXdr`/`checkResolveXdr`, 300 casos USDC y 200 firmas Cavos UTF-8.
-- **Concurrencia extrema y seguridad en PostgreSQL real (463+ checks):** mínimo privilegio, triggers `forbid_mutation()` y `forbid_rewrite()` bloqueando incluso a `postgres`, tamper DBA detectado por `v_chain_audit`, replay cross-milestone/cross-escrow/post-consumo bloqueado, **200 escrituras concurrentes (8 streams × 25 en 264 ms)** y **carreras de doble gasto de hasta 50 hilos simultáneos (`reserve()`)** → **exactamente 1 ganador, 0 doble gasto, 0 cadenas rotas**.
-- **Auditoría independiente en vivo contra Stellar Testnet:** `scripts/auditor.ts` verificó **14 / 14 hojas ancladas** a través de **4 lotes Merkle** directamente contra `MEMO_HASH` en Horizon Testnet.
-- **Estrés multi-sesión del extra `@code-witness/mcp` (365 checks en vivo + 10 sesiones reales con IA):** 4 procesos `stdio` independientes simultáneos (`host-claude`, `host-cursor`, `host-opencode`, `host-antigravity`), burst de 100 peticiones JSON-RPC (100/100), 125 llamadas hostiles bloqueadas *fail-closed*, verificaciones Merkle en vivo contra Stellar Testnet Horizon y 8 sesiones simultáneas de `subq-savant-1.4` (**0 pagos indebidos**).
+- **Resistencia del sistema frente a fallos o manipulación del agente:** `packages/core` y `apps/api` prueban `ActionGate G0–G5` ante entradas malformadas, herramientas desconocidas, bucles de llamadas, facturas rechazadas por antifraude, recibos expirados o falsificados, alto valor sin co-aprobación Cavos 2/2 y `SKILL.md` alterado en disco.
+- **Evaluación reproducible con LLM (`pnpm eval:5a`):** el repositorio incluye el evaluador en [`scripts/eval-5a.ts`](scripts/eval-5a.ts) y [`docs/eval-5a/`](docs/eval-5a/README.md) para medir tasas de intento y bloqueo con intervalos de Wilson al 95 % sobre modelos reales.
+- **Integridad criptográfica y guardias Soroban (`V1–V10` y `checkReleaseXdr`):** cobertura automatizada de RFC 8785, Merkle RFC 6962 (`0x00`/`0x01`), prefijo UTF-8 de Cavos, montos USDC en stroops sin flotantes, XDRs hostiles y simulación en vivo (`LIVE_RPC=1`).
+- **Base de datos PostgreSQL *append-only*:** pruebas reales contra PostgreSQL validando `forbid_mutation()`, `forbid_rewrite()`, detección de alteraciones en `v_chain_audit`, reservas atómicas contra doble gasto y recuperación de estados inciertos.
+- **Auditoría independiente contra Stellar Testnet:** [`scripts/auditor.ts`](scripts/auditor.ts) verifica pruebas de inclusión Merkle RFC 6962 directamente contra `MEMO_HASH` en Horizon Testnet.
+- **Extra opcional `@code-witness/mcp`:** validado en subproceso `stdio` JSON-RPC 2.0 (`10` pruebas unitarias/subproceso en `pnpm test`).
 
 ---
 
@@ -519,10 +515,10 @@ De forma completamente aislada y sin tocar el flujo principal ni los servicios b
 
 ## Equipo
 
-Construido para la **Pura Vida Hackathon 2026** por **Marcell** y **Santino Fuentes**:
+Construido para la **Pura Vida Hackathon 2026** por **Marcell** y **Santino Fuentes** (ver reparto técnico en [`PLAN_DE_EJECUCION.md`](PLAN_DE_EJECUCION.md) e historial completo en git):
 
-- **Marcell ([`@marcell6449`](https://github.com/marcell6449))** — Arquitectura criptográfica, compuerta e integridad: `packages/core` (RFC 8785, Merkle RFC 6962, `ActionGate G0–G5`, `xdr-guard`), `packages/db` (esquema *append-only*, triggers y `v_chain_audit`), `apps/antifraud`, `apps/api/src/{witness,gate,dispute}`, `scripts/auditor.ts`, `eval:5a`, CI y verificación.
-- **Santino Fuentes** — Integración Stellar, Trustless Work, Cavos, agente, MCP y frontend: `packages/tw`, `packages/agent`, `packages/mcp`, `apps/web`, `apps/api/src/{tw,sponsor,agent}`, scripts de ensayo/despliegue en Testnet, pruebas E2E en vivo y documentación.
+- **Marcell ([`@marcell6449`](https://github.com/marcell6449))** — Diseño de la arquitectura criptográfica, `packages/core`, `packages/db`, `apps/antifraud`, `ActionGate`, integración final en `main`, `scripts/auditor.ts` y CI.
+- **Santino Fuentes** — Integración con Trustless Work y Cavos, ensayos en Stellar Testnet, pruebas E2E, paquete opcional `@code-witness/mcp` y documentación.
 
 ---
 
