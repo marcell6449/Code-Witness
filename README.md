@@ -41,7 +41,7 @@ Code Witness separa radicalmente **quién razona** de **quién puede mover diner
 
 | Enfoque | Qué hace | Qué resuelve **Code Witness** que otros no cubren |
 |---|---|---|
-| **Agentes con wallet directa / micropagos tipo `x402`** | Pago inmediato (*fire-and-forget*) al recibir una respuesta. | Si hay prompt injection, el dinero ya se fue. Code Witness retiene en **escrow multi-hito**, exige recibos firmados y permite **disputa con árbitro independiente**. |
+| **Agentes con wallet directa / micropagos HTTP inmediatos** | Pago inmediato (*fire-and-forget*) al recibir una respuesta. | Si hay prompt injection, el dinero ya se fue. Code Witness retiene en **escrow multi-hito**, exige recibos firmados y permite **disputa con árbitro independiente**. |
 | **Tarjetas virtuales / topes de gasto fiat** | Limitan monto diario de forma unilateral. | No sirven para escrows B2B entre dos partes que no confían entre sí ni producen pruebas Merkle verificables on-chain en disputas. |
 | **Guardrails basados en prompts** | Le piden al LLM "no pagues si ves fraude". | Fallan si el modelo cae en la inyección. En Code Witness, **incluso con un LLM 100 % secuestrado salen 0 USDC** porque la compuerta es criptográfica fuera del modelo. |
 
@@ -337,7 +337,7 @@ Antes de mover capital real en **Mainnet**, el roadmap operativo (detallado en [
 
 1. **Tesorería B2B autónoma:** agentes que auditan entregas y liberan hitos pequeños automáticamente (1/1) mientras escalan pagos críticos a Tesorería con passkey Cavos sin gas (2/2).
 2. **Grants, bounties y programas de financiamiento:** liberación condicionada a evidencia verificable con resolución justa de disputas por un árbitro independiente y trazabilidad pública en `MEMO_HASH`.
-3. **Comercio agéntico condicionado:** donde los micropagos inmediatos (`x402`) o tarjetas virtuales no bastan porque existe riesgo de entrega incompleta o fraude de proveedor.
+3. **Comercio agéntico condicionado:** donde los pagos directos sin custodia o tarjetas virtuales no bastan porque existe riesgo de entrega incompleta o fraude de proveedor.
 4. **Cumplimiento y auditoría de agentes de IA:** cadena de memoria firmada e inmutable lista para auditorías externas sin exponer secretos comerciales en una cadena pública.
 
 ---
