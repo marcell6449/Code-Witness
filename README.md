@@ -35,7 +35,7 @@ Code Witness separa radicalmente **quién razona** de **quién puede mover diner
   2. **ActionGate (`G0–G5`) + `xdr-guard` (`V1–V10`):** compuerta determinista y *fail-closed* que exige recibos Ed25519 válidos, estado on-chain del escrow, aprobación humana 2/2 sobre el umbral de alto valor, reserva atómica contra doble gasto y verificación completa del XDR Soroban (incluyendo simulación y *write footprint* del SAC de USDC) antes de firmar o patrocinar.
   3. **Trustless Witness (`MEMO_HASH` + Merkle RFC 6962):** cada pensamiento, llamada a herramienta, recibo y decisión se encadena con SHA-256 en PostgreSQL *append-only*, se agrupa en un árbol Merkle RFC 6962 y su raíz se ancla en Stellar mediante `MEMO_HASH`. Un auditor externo independiente ([`scripts/auditor.ts`](scripts/auditor.ts)) verifica cada hoja directamente contra Horizon sin confiar en la base de datos ni importar `@code-witness/core`.
 
-> **App en vivo (Testnet):** [https://codewitness.vercel.app](https://codewitness.vercel.app)
+> **Web explicativa del proyecto:** [https://codewitness.vercel.app](https://codewitness.vercel.app) *(la consola interactiva de tesorería, agente y compuerta `G0–G5` corre con `pnpm dev` en `http://localhost:3000`)*.
 
 ---
 
